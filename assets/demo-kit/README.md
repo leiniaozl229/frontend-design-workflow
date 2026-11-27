@@ -10,7 +10,7 @@
 
 ## 接入 Vite 项目（React / Vue 通用）
 
-1. 复制 `demo-kit.js` 与 `demo-kit.d.ts` 到 demo worktree，例如 `src/demo/demo-kit/`。
+1. 复制 `demo-kit.js` 与 `demo-kit.d.ts` 到 demo 分支的工作区，例如 `src/demo/demo-kit/`。
 2. 新建 `src/demo/config.ts`：
 
 ```ts

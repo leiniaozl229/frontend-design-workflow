@@ -407,7 +407,7 @@
             </article>
             <article class="practice">
               <h3>2. 纯 UI/UX 设计 <code>design</code></h3>
-              <p>调度只读 <code>design_architect</code> 产出设计契约、验收条目、参考分析、独立原型，或在独立 worktree 中制作可自动播放、可切换多方案的单 HTML demo。<strong>不改业务源码</strong>，后续可通过 <code>--design-dir</code> 直接衔接迭代。</p>
+              <p>调度只读 <code>design_architect</code> 产出设计契约、验收条目、参考分析、独立原型，或在单独的 demo 分支上制作可自动播放、可切换多方案的单 HTML demo。<strong>不改业务源码</strong>，后续可通过 <code>--design-dir</code> 直接衔接迭代。</p>
             </article>
             <article class="practice">
               <h3>3. 独立审查 <code>review</code></h3>
@@ -731,7 +731,7 @@
                   <dt><code class="branch" aria-hidden="true">   └─ </code><code>runs/</code></dt><dd>旧单次入口的运行记录</dd>
                 </dl>
               </div>
-              <p class="structure-note">工作台模式下，业务源码位于 <code>projects/&lt;项目名&gt;/</code>，需求、参考和全部产物位于 <code>.design-flow/projects/&lt;项目名&gt;/</code>，控制器与角色仍在工作台根目录。<code>iterations/</code>、<code>runs/</code> 与运行锁可用 <code>--update-gitignore</code> 加入忽略列表。</p>
+              <p class="structure-note">工作台模式下，业务源码位于 <code>projects/&lt;项目名&gt;/</code>，需求、参考和全部产物位于 <code>.design-flow/projects/&lt;项目名&gt;/</code>，控制器与角色仍在工作台根目录。单仓模式下，<code>iterations/</code>、<code>runs/</code> 与运行锁可用 <code>--update-gitignore</code> 加入忽略列表；工作台模式需在工作台根目录自行忽略 <code>.design-flow/projects/</code>。</p>
             </div>
           </div>
         </section>

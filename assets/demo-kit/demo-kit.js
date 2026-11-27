@@ -152,13 +152,27 @@
     try { return JSON.parse(store.getItem(PENDING_KEY) || 'null') } catch (_) { return null }
   }
 
+  function storeGet (key) {
+    const store = storage()
+    try { return store ? store.getItem(key) : null } catch (_) { return null }
+  }
+
+  function storeSet (key, value) {
+    const store = storage()
+    try {
+      if (!store) return false
+      if (value === null) store.removeItem(key)
+      else store.setItem(key, value)
+      return true
+    } catch (_) { return false }
+  }
+
   /** 同步读取当前方案，供应用在挂载前决定渲染哪个方案。 */
   function getVariant (ids, pendingOverride) {
     const list = (ids || []).map(item => (typeof item === 'string' ? item : item.id))
     const params = readParams()
     const pending = pendingOverride !== undefined ? pendingOverride : readPending()
-    const store = storage()
-    const candidates = [params.get('variant'), pending && pending.variant, store && store.getItem(VARIANT_KEY)]
+    const candidates = [params.get('variant'), pending && pending.variant, storeGet(VARIANT_KEY)]
     for (const value of candidates) {
       if (value && (!list.length || list.includes(value))) return value
     }
@@ -223,8 +237,7 @@
     const scenarios = config.scenarios || []
     const params = readParams()
     const pending = readPending()
-    const store = storage()
-    if (store) store.removeItem(PENDING_KEY)
+    storeSet(PENDING_KEY, null)
     const variantMode = config.variantSwitch || 'reload'
     const restartMode = config.restart || 'reload'
     const showUI = params.get('demo-ui') !== '0' && config.toolbar !== false
@@ -238,11 +251,16 @@
       error: ''
     }
     if (!SPEEDS.includes(state.speed)) state.speed = 1
-    if (store) store.setItem(VARIANT_KEY, state.variant)
+    storeSet(VARIANT_KEY, state.variant)
 
     const listeners = new Set()
     let controller = null
     let busy = false
+    let run = 0
+    let mode = null
+    let resumeAfter = false
+    let destroyed = false
+    let autoplayTimer = 0
     let highlighted = null
     let frame = 0
 
@@ -333,8 +351,8 @@
     function makeButton (label, title, onClick, extra) {
       const el = document.createElement('button')
       el.type = 'button'
-      if (label.startsWith('<svg')) el.innerHTML = label
-      else el.textContent = label
+      if (label && typeof label === 'object') el.innerHTML = label.html
+      else el.textContent = String(label)
       el.title = title
       el.setAttribute('aria-label', title)
       if (extra) extra(el)
@@ -352,7 +370,7 @@
       if (collapsed) {
         const row = document.createElement('div')
         row.className = 'row'
-        row.appendChild(makeButton(ICONS.demo, '展开演示控制', () => { collapsed = false; render() },
+        row.appendChild(makeButton({ html: ICONS.demo }, '展开演示控制', () => { collapsed = false; render() },
           el => el.classList.add('icon')))
         bar.appendChild(row)
         return
@@ -426,9 +444,10 @@
         group.setAttribute('role', 'group')
         group.setAttribute('aria-label', '方案')
         for (const item of variants) {
-          const el = makeButton(item.name || item.id, item.summary ? `${item.name || item.id}：${item.summary}` : (item.name || item.id),
+          const label = String(item.name || item.id)
+          const el = makeButton(label, item.summary ? `${label}：${item.summary}` : label,
             () => setVariant(item.id), b => b.setAttribute('aria-pressed', String(item.id === state.variant)))
-          el.setAttribute('aria-label', item.name || item.id)
+          el.setAttribute('aria-label', label)
           group.appendChild(el)
         }
         row.appendChild(group)
@@ -437,11 +456,11 @@
       if (list.length) {
         divider()
         const controls = zone('controls')
-        controls.appendChild(makeButton(ICONS.restart, '重播（R）', () => restart(), b => b.classList.add('icon')))
-        controls.appendChild(makeButton(playing ? ICONS.pause : ICONS.play,
+        controls.appendChild(makeButton({ html: ICONS.restart }, '重播（R）', () => restart(), b => b.classList.add('icon')))
+        controls.appendChild(makeButton({ html: playing ? ICONS.pause : ICONS.play },
           playing ? '暂停（空格）' : (state.status === 'done' ? '重播（空格）' : '播放（空格）'),
           () => (playing ? pause() : play()), b => b.classList.add('play')))
-        controls.appendChild(makeButton(ICONS.step, '单步（→）', () => step(),
+        controls.appendChild(makeButton({ html: ICONS.step }, '单步（→）', () => step(),
           b => { b.classList.add('icon'); b.disabled = busy || state.index >= steps.length }))
         divider()
       }
@@ -464,14 +483,13 @@
         meta.appendChild(status)
       }
       if (plan) {
-        meta.appendChild(makeButton(`${ICONS.list}<span>需求 ${plan.tasks.length}</span>`, '显示 / 隐藏需求清单',
+        meta.appendChild(makeButton({ html: `${ICONS.list}<span>需求 ${plan.tasks.length}</span>` }, '显示 / 隐藏需求清单',
           () => { panelOpen = !panelOpen; render() }, b => {
-            b.innerHTML = `${ICONS.list}<span>需求 ${plan.tasks.length}</span>`
             b.classList.add('toggle-plan')
             b.setAttribute('aria-pressed', String(panelOpen))
           }))
       }
-      meta.appendChild(makeButton(ICONS.minimize, '收起演示控制', () => { collapsed = true; render() }, b => b.classList.add('icon')))
+      meta.appendChild(makeButton({ html: ICONS.minimize }, '收起演示控制', () => { collapsed = true; render() }, b => b.classList.add('icon')))
     }
 
     function scenarioForTask (id) {
@@ -551,7 +569,7 @@
         }
         const linked = scenarioForTask(task.id)
         if (linked) {
-          top.appendChild(makeButton(ICONS.play, `播放「${linked.name || linked.id}」`, () => playTask(task.id),
+          top.appendChild(makeButton({ html: ICONS.play }, `播放「${linked.name || linked.id}」`, () => playTask(task.id),
             b => b.classList.add('task-play')))
         } else {
           const none = document.createElement('span')
@@ -688,7 +706,14 @@
     }
 
     // 原生模态 <dialog> 位于浏览器顶层且令其余页面不可交互，浮层需挂进当前最上层的模态框。
+    const usePopover = typeof host.showPopover === 'function'
+    if (usePopover) {
+      host.setAttribute('popover', 'manual')
+      host.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;' +
+        'padding:0;border:0;background:transparent;overflow:visible;pointer-events:none;'
+    }
     function ensureContainer () {
+      if (destroyed) return
       let container = null
       try {
         const modals = document.querySelectorAll('dialog:modal')
@@ -696,6 +721,9 @@
       } catch (_) { container = null }
       container = container || document.body || document.documentElement
       if (host.parentNode !== container) container.appendChild(host)
+      if (usePopover && !host.matches(':popover-open')) {
+        try { host.showPopover() } catch (_) { /* 未连接或已打开 */ }
+      }
     }
 
     function highlight (el) {
@@ -765,6 +793,9 @@
     async function runStep (stepItem, position, total, signal) {
       const action = stepItem.action || (stepItem.target ? 'click' : 'caption')
       const scaled = ms => ms / state.speed
+      if (action !== 'press' && TARGET_ACTIONS.has(action) && !stepItem.target) {
+        throw new Error(`步骤 ${position}（${action}）缺少 target`)
+      }
       let el = null
       if (stepItem.target && (TARGET_ACTIONS.has(action) || action === 'scroll' || action === 'caption')) {
         el = await waitForElement(stepItem.target, stepItem.timeout || 5000, signal)
@@ -858,9 +889,17 @@
     }
 
     async function play () {
-      if (busy || !state.scenario) return
+      if (destroyed || !state.scenario) return
+      if (busy) {
+        // 暂停后当前步骤（或单步）仍在执行时，记下续播意图，不丢弃这次点击。
+        if (mode === 'play' && state.status === 'paused') { state.status = 'playing'; render() }
+        else if (mode === 'step') resumeAfter = true
+        return
+      }
       if (state.status === 'done') { restart({ autoplay: true }); return }
+      const mine = ++run
       busy = true
+      mode = 'play'
       state.status = 'playing'
       state.error = ''
       render()
@@ -868,10 +907,12 @@
       const signal = controller.signal
       try {
         await prepare(signal)
+        if (mine !== run) return
         const steps = stepsFor(state.scenario)
         while (state.index < steps.length &&
           (state.status === 'playing' || (state.index > 0 && chained(steps[state.index])))) {
           await runStep(steps[state.index], state.index + 1, steps.length, signal)
+          if (mine !== run) return
           state.index++
           render()
         }
@@ -881,11 +922,14 @@
           if (state.scenario.end) showCaption(state.scenario.end, steps.length, steps.length, '演示结束')
         }
       } catch (error) {
-        if (error.name !== 'AbortError') fail(error)
+        if (error.name !== 'AbortError' && mine === run) fail(error)
       } finally {
-        busy = false
-        controller = null
-        render()
+        if (mine === run) {
+          busy = false
+          mode = null
+          controller = null
+          render()
+        }
       }
     }
 
@@ -897,17 +941,23 @@
     }
 
     async function step () {
-      if (busy || !state.scenario) return
+      if (destroyed || busy || !state.scenario) return
       const steps = stepsFor(state.scenario)
       if (state.index >= steps.length) return
+      const mine = ++run
       busy = true
+      mode = 'step'
+      resumeAfter = false
       state.status = 'paused'
       state.error = ''
       controller = new AbortController()
+      const signal = controller.signal
       try {
-        await prepare(controller.signal)
+        await prepare(signal)
+        if (mine !== run) return
         do {
-          await runStep(steps[state.index], state.index + 1, steps.length, controller.signal)
+          await runStep(steps[state.index], state.index + 1, steps.length, signal)
+          if (mine !== run) return
           state.index++
           if (state.index < steps.length && chained(steps[state.index])) render()
         } while (state.index < steps.length && chained(steps[state.index]))
@@ -917,33 +967,50 @@
           if (state.scenario.end) showCaption(state.scenario.end, steps.length, steps.length, '演示结束')
         }
       } catch (error) {
-        if (error.name !== 'AbortError') fail(error)
+        if (error.name !== 'AbortError' && mine === run) fail(error)
       } finally {
-        busy = false
-        controller = null
-        render()
+        if (mine === run) {
+          busy = false
+          mode = null
+          controller = null
+          const resume = resumeAfter && state.status === 'paused'
+          resumeAfter = false
+          render()
+          if (resume) play()
+        }
       }
     }
 
     function fail (error) {
       state.status = 'error'
       state.error = error && error.message ? error.message : String(error)
-      showCaption(`播放中断：${state.error}`, state.index + 1, stepsFor(state.scenario).length)
+      showCaption(`播放中断：${state.error}。可点击 ↺ 重播从头演示。`, state.index + 1, stepsFor(state.scenario).length)
       console.error('[demo-kit]', error)
     }
 
     function stop () {
+      run++
       if (controller) controller.abort()
       controller = null
       busy = false
+      mode = null
+      resumeAfter = false
       hideOverlay()
     }
 
     function reload (next) {
       if (next.panel === undefined) next.panel = panelOpen
-      if (store) store.setItem(PENDING_KEY, JSON.stringify(next))
+      const stored = storeSet(PENDING_KEY, JSON.stringify(next))
       const url = new URL(global.location.href)
       for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel']) url.searchParams.delete(key)
+      if (!stored) {
+        // 无法使用 sessionStorage（如沙箱 iframe）时，把下一次的状态写进 URL。
+        if (next.variant) url.searchParams.set('variant', next.variant)
+        if (next.scenario) url.searchParams.set('scenario', next.scenario)
+        if (next.autoplay) url.searchParams.set('autoplay', '1')
+        if (next.speed && next.speed !== 1) url.searchParams.set('speed', String(next.speed))
+        if (plan) url.searchParams.set('panel', next.panel ? '1' : '0')
+      }
       if (url.href === global.location.href) global.location.reload()
       else global.location.replace(url.href)
     }
@@ -964,7 +1031,7 @@
     function setVariant (id) {
       if (id === state.variant || !variants.some(item => item.id === id)) return
       stop()
-      if (store) store.setItem(VARIANT_KEY, id)
+      storeSet(VARIANT_KEY, id)
       if (variantMode === 'reload') {
         const keep = pickScenarioFor(id, state.scenario && state.scenario.id)
         reload({ variant: id, scenario: keep, autoplay: false, speed: state.speed })
@@ -1058,7 +1125,11 @@
       get plan () { return plan },
       subscribe (fn) { listeners.add(fn); return () => listeners.delete(fn) },
       destroy () {
+        if (destroyed) return
         stop()
+        destroyed = true
+        clearTimeout(autoplayTimer)
+        document.removeEventListener('DOMContentLoaded', mount)
         global.removeEventListener('pointerdown', onPointer, true)
         global.removeEventListener('keydown', onKey, true)
         global.removeEventListener('resize', onResize)
@@ -1068,11 +1139,12 @@
       }
     }
 
-    const mount = () => {
+    function mount () {
+      if (destroyed) return
       ensureContainer()
       render()
       const autoplay = params.get('autoplay') === '1' || (pending && pending.autoplay) || config.autoplay
-      if (autoplay && state.scenario) setTimeout(play, config.autoplayDelay != null ? config.autoplayDelay : 600)
+      if (autoplay && state.scenario) autoplayTimer = setTimeout(play, config.autoplayDelay != null ? config.autoplayDelay : 600)
     }
     if (document.body) mount()
     else document.addEventListener('DOMContentLoaded', mount, { once: true })

@@ -34,8 +34,8 @@
 #### 子模式 B：静态代码与 Diff 审核（`code`）
 1. 先运行只读上下文采集脚本，生成当前分支、commit、`git status` 与 diff 摘要并存入证据目录（不修改 Git 仓库）：
    ```bash
-   python3 scripts/collect_review_context.py --project <业务根目录> --output <证据根目录>/reviews/<主题>/evidence/code/context.md
-   # 如需按分支对比，加 --base main；限定目录加 --paths src/pages/foo
+   python3 <skill>/scripts/collect_review_context.py --project <业务根目录> --output <归档目录>/reviews/<主题>/evidence/code/context.md
+   # 如需对比分支，加 --base main（包含相对合并基点的已提交与未提交改动）；限定目录加 --paths src/pages/foo
    ```
 2. 向 `code_reviewer`（对应规程：[code_reviewer 规程](roles/code_reviewer.md)，只读角色）传入：上述 `context.md`、业务 `AGENTS.md`、需求或设计契约（如有）与目标文件列表。
 - 围绕**正确性与状态/副作用、组件结构与复用、样式与设计系统一致性、性能与安全、回归面与测试风险**五维度逐项审查。

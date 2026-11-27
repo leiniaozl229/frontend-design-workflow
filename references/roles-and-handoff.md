@@ -7,7 +7,7 @@
 | 角色名 | 核心职责 | 业务源码写权 | 允许写入目录 | 适用场景 |
 | --- | --- | --- | --- | --- |
 | `design_architect` | 交互与视觉架构、核心页面方案、状态与响应式规范、可观察验收条目 | **只读（`read_only: true`）** | 仅返回方案，由主控写入设计目录 | `design`、`iterate`（首轮）、`plan`（可选） |
-| `frontend_builder` | 依据冻结契约与缺陷清单实现页面、交互、构建自检与修复 | **唯一写入者** | 任务允许的业务源码路径 + 本轮证据目录；制作功能 demo 时仅限 demo worktree 与 demo 目录 | `iterate`、`design` / `plan`（功能 demo） |
+| `frontend_builder` | 依据冻结契约与缺陷清单实现页面、交互、构建自检与修复 | **唯一写入者** | 任务允许的业务源码路径 + 本轮证据目录；制作功能 demo 时仅限 demo 分支与 demo 目录 | `iterate`、`design` / `plan`（功能 demo） |
 | `visual_reviewer` | 真实浏览器多视口截图、视觉一致性对照、响应式布局与视觉建议 | **只读（职责约束）** | 分配的视觉证据目录（如 `evidence/visual/`） | `review(visual/all)`、`iterate` |
 | `qa_reviewer` | 构建/类型/测试执行、核心路径交互验收、键盘焦点与基础可访问性 | **只读（职责约束）** | 分配的 QA 证据目录（如 `evidence/qa/`） | `review(qa/all)`、`iterate` |
 | `code_reviewer` | 静态代码与 Git diff 审核（状态副作用、复用、样式、性能安全、回归面） | **只读（`read_only: true`）** | 仅返回审核报告，由主控写入 `evidence/code/` | `review(code/all)` |

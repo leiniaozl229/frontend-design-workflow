@@ -54,7 +54,7 @@ export interface DemoStep {
   req?: string
   /** 等待 target 出现的上限，默认 5000ms。 */
   timeout?: number
-  /** 显示说明后、执行动作前的停顿，默认 450ms。 */
+  /** 显示说明后、执行动作前的停顿，默认 350ms。 */
   before?: number
   /** 动作完成后的停留时间，默认按动作类型。 */
   duration?: number

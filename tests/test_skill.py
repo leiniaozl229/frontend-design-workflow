@@ -313,6 +313,70 @@ class SkillPackageTests(unittest.TestCase):
             self.assertNotEqual(empty.returncode, 0)
             self.assertIn("任务编号", empty.stderr)
 
+    def test_plan_to_demo_edge_cases(self) -> None:
+        script = SKILL_ROOT / "scripts" / "plan_to_demo.py"
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            plan = Path(tmp) / "topic" / "plan.md"
+            plan.parent.mkdir()
+            plan.write_text(
+                "# 清单\n\n```markdown\n| 任务编号 | 需求与现状 |\n|-|-|\n| EX | 代码块示例 |\n```\n\n## 任务清单\n\n"
+                "|任务编号|需求与现状|交付结果|\n|-|:-:|-|\n"
+                "| T1 | 用 `<Select>` 替换 <select>，a<5 且 b>3，见 <https://x.cn/d> | 支持 `a|b` |\n",
+                encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(script), "--plan", str(plan)],
+                                  capture_output=True, text=True, check=False, cwd=Path(tmp).parent.parent)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual([task["id"] for task in data["tasks"]], ["T1"])
+            self.assertEqual(data["tasks"][0]["requirement"], "用 <Select> 替换 <select>，a<5 且 b>3，见 https://x.cn/d")
+            self.assertEqual(data["tasks"][0]["deliverable"], "支持 a|b")
+            self.assertFalse(Path(data["source"]).is_absolute())
+
+            plan.write_text("## 任务清单\n\n| 任务编号 | 前置依赖 |\n| --- | --- |\n| T1 | T1|T2 |\n", encoding="utf-8")
+            bad = subprocess.run([sys.executable, str(script), "--plan", str(plan)],
+                                 capture_output=True, text=True, check=False)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("第 4 行", bad.stderr)
+
+    def test_codex_config_agents_detection(self) -> None:
+        cases = {
+            "agents.enabled = true\n": True,
+            "agents = { enabled = true }\n": True,
+            "[ agents ]\nenabled = true\n": True,
+            "[agents.extra]\na = 1\n": True,
+            'model = "agents"\n[profiles.agents]\na = 1\n': False,
+            "# [agents]\n": False,
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(setup._has_agents_key(text), expected)
+
+    @unittest.skipUnless(shutil.which("git"), "Git is required for collect_review_context tests")
+    def test_collect_review_context_base_and_errors(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            repo = Path(tmp)
+            git = lambda *args: subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+            git("init", "-q", "-b", "main")
+            git("config", "user.email", "t@example.com")
+            git("config", "user.name", "T")
+            (repo / "a.txt").write_text("a\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-q", "-m", "init")
+            git("checkout", "-q", "-b", "feat")
+            (repo / "b.txt").write_text("b\n", encoding="utf-8")
+            git("add", "b.txt")
+            git("commit", "-q", "-m", "b")
+            (repo / "a.txt").write_text("a\nchanged\n", encoding="utf-8")
+            run = lambda *args: subprocess.run([sys.executable, str(COLLECT_SCRIPT), "--project", str(repo), *args],
+                                               capture_output=True, text=True, check=False)
+            ok = run("--base", "main")
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertIn("A\tb.txt", ok.stdout)
+            self.assertIn("M\ta.txt", ok.stdout)
+            bad = run("--base", "no-such-branch")
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn("no-such-branch", bad.stderr)
+
     @unittest.skipUnless(shutil.which("git"), "Git is required for collect_review_context tests")
     def test_collect_review_context_readonly(self) -> None:
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:

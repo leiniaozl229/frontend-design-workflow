@@ -34,20 +34,29 @@ def build_context(project: Path, *, base: str | None = None, paths: list[str] | 
     _, status_short, _ = _run_git(project, ["status", "-sb"])
 
     path_args = ["--", *paths] if paths else []
-    if base:
-        diff_range = f"{base}...HEAD"
-        diff_scope = f"分支对比 `{diff_range}`"
-        _, diff_stat, _ = _run_git(project, ["diff", "--stat", diff_range, *path_args])
-        _, name_status, _ = _run_git(project, ["diff", "--name-status", diff_range, *path_args])
-    else:
-        diff_scope = "工作区未提交改动（含暂存与未暂存）"
-        _, diff_stat, _ = _run_git(project, ["diff", "--stat", "HEAD", *path_args])
-        _, name_status, _ = _run_git(project, ["diff", "--name-status", "HEAD", *path_args])
-        if not diff_stat and not head_short:
-            _, diff_stat, _ = _run_git(project, ["diff", "--stat", *path_args])
-            _, name_status, _ = _run_git(project, ["diff", "--name-status", *path_args])
 
-    _, untracked, _ = _run_git(project, ["ls-files", "--others", "--exclude-standard", *path_args])
+    def git_checked(args: list[str]) -> str:
+        code, out, err = _run_git(project, args)
+        if code != 0:
+            raise RuntimeError(f"git {' '.join(args)} 执行失败：{err or f'退出码 {code}'}")
+        return out
+
+    if base:
+        merge_base = git_checked(["merge-base", base, "HEAD"])
+        # 与合并基点比较工作区，已提交和未提交的改动都会计入。
+        diff_scope = f"相对 `{base}` 的分支改动（合并基点 `{merge_base[:12]}`，含已提交、暂存与未暂存改动）"
+        diff_stat = git_checked(["diff", "--stat", merge_base, *path_args])
+        name_status = git_checked(["diff", "--name-status", merge_base, *path_args])
+    elif head_short:
+        diff_scope = "工作区未提交改动（含暂存与未暂存）"
+        diff_stat = git_checked(["diff", "--stat", "HEAD", *path_args])
+        name_status = git_checked(["diff", "--name-status", "HEAD", *path_args])
+    else:
+        diff_scope = "尚无提交，列出暂存区相对空树的改动"
+        diff_stat = git_checked(["diff", "--cached", "--stat", *path_args])
+        name_status = git_checked(["diff", "--cached", "--name-status", *path_args])
+
+    untracked = git_checked(["ls-files", "--others", "--exclude-standard", *path_args])
 
     lines = [
         "# 代码审核上下文快照（只读）",
@@ -81,15 +90,14 @@ def build_context(project: Path, *, base: str | None = None, paths: list[str] | 
         "```",
     ])
 
-    if not base:
-        lines.extend([
-            "",
-            "## 未跟踪新文件",
-            "",
-            "```text",
-            untracked or "(无)",
-            "```",
-        ])
+    lines.extend([
+        "",
+        "## 未跟踪新文件",
+        "",
+        "```text",
+        untracked or "(无)",
+        "```",
+    ])
 
     return "\n".join(lines) + "\n"
 

@@ -10,6 +10,11 @@ import re
 import shutil
 import sys
 
+try:
+    import tomllib  # type: ignore[import-not-found]
+except ModuleNotFoundError:
+    tomllib = None
+
 # Avoid creating __pycache__ inside the skill directory.
 sys.dont_write_bytecode = True
 
@@ -162,14 +167,28 @@ def _write_text(dst: Path, content: str, *, overwrite: bool, dry_run: bool, labe
     return "written"
 
 
+def _has_agents_key(text: str) -> bool:
+    """True when the TOML already defines a top-level agents table in any syntax."""
+    if tomllib is not None:
+        try:
+            return "agents" in tomllib.loads(text)
+        except tomllib.TOMLDecodeError:
+            pass
+    patterns = (
+        r"(?m)^\s*\[\s*[\"']?agents[\"']?\s*[\].]",   # [agents] / [agents.x] / ["agents"]
+        r"(?m)^\s*[\"']?agents[\"']?\s*[.=]",           # agents.enabled = / agents = {...}
+    )
+    return any(re.search(pattern, text) for pattern in patterns)
+
+
 def _merge_config_toml(config_src: Path, config_dst: Path, *, merge_config: bool, dry_run: bool) -> None:
     if not config_dst.exists():
         _copy_file(config_src, config_dst, overwrite=False, dry_run=dry_run, label="Codex 配置")
         return
 
     existing = config_dst.read_text(encoding="utf-8")
-    if re.search(r"(?m)^\s*\[agents\]\s*(?:#.*)?$", existing):
-        print(f"[保留] Codex 配置：{config_dst}（已包含 [agents] 配置段，未修改）")
+    if _has_agents_key(existing):
+        print(f"[保留] Codex 配置：{config_dst}（已包含 agents 配置，未修改）")
         return
 
     if not merge_config:

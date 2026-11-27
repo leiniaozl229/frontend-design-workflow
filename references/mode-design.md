@@ -1,7 +1,7 @@
 # 场景 2：纯 UI/UX 设计与契约（`design`）
 
 本模式用于**输出可实现、可验收的 UI/UX 设计方案、设计契约、验收标准或独立交互原型**，供评审定稿或后续交付研发。
-**硬边界**：本模式**不修改业务源码、不启动 `.design-flow/iterate.py` 循环、也不需要预先安装原生角色文件**。
+**硬边界**：本模式**不修改业务源码、不启动 `.design-flow/iterate.py` 循环、也不需要预先安装原生角色文件**。例外：经用户确认制作功能 demo 时，只在单独的 demo 分支上写代码（见 [功能 Demo 规程](demo-prototype.md)）。
 
 ## 输入与准备
 
@@ -41,7 +41,7 @@
 3. **`reference-analysis.md`（参考分析，有参考时生成）**：
    - 按 `baseline`、`reproduce`、`inspiration`、`competitor` 解释每份参考的 `target`、`focus`、采纳部分、排除部分及假设推演。
 4. **可选 `prototype/`**：若用户需要可点击预览的视觉/交互原型，只在 `designs/<主题>/prototype/` 下生成独立原型，**绝不写入业务源码目录**。
-5. **可选 `demo/`（功能 demo）**：用户需要在真实项目里演示功能、自动播放或对比多个方案时，按 [功能 Demo 与多方案演示规程](demo-prototype.md) 在独立 demo worktree 中实现，由 `frontend_builder`（或注入其规程的通用子智能体）只在该 worktree 写代码，打包为单 HTML 后放入 `designs/<主题>/demo/`，并在 `design-contract.md` 增加「方案对比与选择」。
+5. **可选 `demo/`（功能 demo）**：用户需要在真实项目里演示功能、自动播放或对比多个方案时，按 [功能 Demo 与多方案演示规程](demo-prototype.md) 在单独的 demo 分支上实现，由 `frontend_builder`（或注入其规程的通用子智能体）只在该分支写代码，打包为单 HTML 后放入 `designs/<主题>/demo/`，并在 `design-contract.md` 增加「方案对比与选择」。
 
 ## 交付产出与衔接
 
@@ -49,4 +49,4 @@
 - `designs/<主题>/` 下的文档、原型与 demo 路径（有 demo 时附打开方式与各场景的直达参数）；
 - 核心设计决策、采用的设计原则与关键假设；
 - 待用户确认的设计取舍（如有）；
-- 说明后续如需进入开发实现，可通过 `iterate.py --design-dir designs/<主题>` 直接继承并冻结本目录的 `design-contract.md`、`acceptance.md`（及 `reference-analysis.md`），无缝衔接[完整迭代模式](mode-iterate.md)。
+- 说明后续如需进入开发实现，可通过 `iterate.py --design-dir <设计目录>`（工作台模式写 `designs/<主题>`，单仓模式写 `.design-flow/designs/<主题>`）直接继承并冻结本目录的 `design-contract.md`、`acceptance.md`（及 `reference-analysis.md`），无缝衔接[完整迭代模式](mode-iterate.md)。

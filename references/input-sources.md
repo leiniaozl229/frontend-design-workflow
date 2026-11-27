@@ -4,7 +4,7 @@
 
 ## 快照位置与来源登记
 
-- 快照目录：当前场景归档目录下的 `sources/`，例如 `requirements/<主题>/sources/`、`designs/<主题>/sources/`、`reviews/<主题>/sources/`。同一主题跨场景复用时，后续场景直接引用已有快照，不重复抓取。
+- 快照目录：当前场景归档目录下的 `sources/`，例如 `requirements/<主题>/sources/`、`designs/<主题>/sources/`、`reviews/<主题>/sources/`；直接进入迭代时放在 `requirements/<主题>/sources/`。同一主题跨场景复用时，后续场景直接引用已有快照，不重复抓取。
 - 每份资料一个快照文件，文件名用简短英文或拼音，例如 `prd.md`、`design-notes.md`；文档内的图片放在 `sources/assets/`。
 - 在 `sources/README.md` 登记每份资料：
 
@@ -25,7 +25,7 @@
   ```
   将返回 JSON 中的 `data.document.content` 写入快照，`data.document.revision_id` 登记为版本。文档很长时先用 `--scope outline` 查看目录，只抓取相关章节，并在「获取范围」中写明。
 - 文档内嵌内容：图片和画板用 `docs +media-download` 下载到 `sources/assets/`；内嵌电子表格、多维表格转交 `lark-sheets`、`lark-base` 导出为 Markdown 表格或 CSV。无法导出的内嵌内容在备注中列出。
-- 评论：返回结果中的未解决评论常含需求澄清，摘录到快照末尾的「文档评论」一节，并把影响范围或验收的评论列入待确认事项。
+- 评论：未解决评论常含需求澄清，位于返回 JSON 的 `data.document.reference_map.comments`（Markdown 正文中没有对应锚点，数量多时会被截断，需要完整评论时用 `lark-cli drive +list-comments`）。摘录到快照末尾的「文档评论」一节，并把影响范围或验收的评论列入待确认事项。
 - 未认证或缺少权限时，按 `lark-shared` 处理授权；仍无法访问时，请用户导出文档或开通权限，不凭标题或片段补全需求。
 - 飞书表格、多维表格形式的需求清单，分别用 `lark-sheets`、`lark-base` 导出后同样落入 `sources/`。
 
