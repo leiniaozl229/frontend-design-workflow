@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run_id", "status", "summary", "repair_rounds", "artifacts", "checks", "agents", "unresolved"],
+  "properties": {
+    "run_id": { "type": "string" },
+    "status": { "type": "string", "enum": ["completed", "blocked", "needs_input"] },
+    "summary": { "type": "string" },
+    "repair_rounds": { "type": "integer", "minimum": 0, "maximum": 2 },
+    "artifacts": { "type": "array", "items": { "type": "string" } },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "status", "evidence", "detail"],
+        "properties": {
+          "name": { "type": "string", "enum": ["build", "interaction", "responsive", "visual", "accessibility"] },
+          "status": { "type": "string", "enum": ["passed", "failed", "not_run"] },
+          "evidence": { "type": "array", "items": { "type": "string" } },
+          "detail": { "type": "string" }
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "thread_id", "result"],
+        "properties": {
+          "name": { "type": "string", "enum": ["design_architect", "frontend_builder", "visual_reviewer", "qa_reviewer"] },
+          "thread_id": { "type": "string" },
+          "result": { "type": "string" }
+        }
+      }
+    },
+    "unresolved": { "type": "array", "items": { "type": "string" } }
+  }
+}

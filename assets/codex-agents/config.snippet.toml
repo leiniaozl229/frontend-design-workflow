@@ -1,0 +1,5 @@
+# 按当前 OpenAI 官方文档编写；模型和权限沿用本地已配置的会话。
+# 这是项目配置片段。已有 config.toml 时合并 [agents] 中的字段。
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3

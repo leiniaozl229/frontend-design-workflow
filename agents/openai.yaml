@@ -1,0 +1,7 @@
+interface:
+  display_name: "Frontend Design Workflow"
+  short_description: "按场景路由前端需求拆分、纯 UI/UX 设计、独立视觉/代码/QA 审查与有界迭代闭环。"
+  default_prompt: "请按 frontend-design-workflow 的对应场景执行：先识别属于需求拆分(plan)、纯设计(design)、独立审查(review)还是完整迭代(iterate)，再按对应规程推进。"
+
+policy:
+  allow_implicit_invocation: true

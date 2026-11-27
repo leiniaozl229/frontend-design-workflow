@@ -1,0 +1,67 @@
+---
+name: frontend-design-workflow
+description: >-
+  多场景前端 UI/UX 设计、需求拆分、独立审查与参考驱动迭代工作流。
+  当用户请求拆分前端 PRD 需求、核实现状并生成任务清单（plan），或仅输出 UI/UX 设计契约与交互原型（design），
+  或单独执行视觉走查、前端代码/diff 审核、功能/构建 QA 验收（review），
+  或启动有预算的多智能体持续迭代闭环（iterate）时使用。
+  当用户仅要求修改单行文案、修复简单明确 Bug 或回答普通前端技术问题，且未要求走需求拆分、设计、独立审查或迭代流程时不要触发。
+---
+
+# 前端设计工作流（Frontend Design Workflow）
+
+本 Skill 将前端 UI/UX 工程拆分为四个独立场景，**轻量场景不写业务源码、不启动 `iterate.py` 循环、也不强制提前安装 `.codex/agents/*.toml`**。接到请求后，先匹配下表场景，再只读取对应的一份场景规程。
+
+## 场景路由表
+
+| 场景 | 典型用户意图 | 是否启动 `iterate.py` | 业务源码权限 | 必读规程 |
+| --- | --- | --- | --- | --- |
+| **1. 需求拆分 (`plan`)** | 拆 PRD、核实现状、拍改前基线图、生成任务清单和 Brief | **否** | **只读**（原型仅放需求目录） | [references/mode-plan.md](references/mode-plan.md) |
+| **2. 纯 UI/UX 设计 (`design`)** | 出设计方案、设计契约、验收条目、参考分析或独立交互原型 | **否** | **只读**（原型仅放设计目录） | [references/mode-design.md](references/mode-design.md) |
+| **3. 独立审查 (`review`)** | 单独视觉审查（`visual`）、代码/diff 审核（`code`）、功能/构建 QA（`qa`）或联合审查（`all`） | **否** | **只读**（只出报告，不顺手改代码） | [references/mode-review.md](references/mode-review.md) |
+| **4. 完整迭代 (`iterate`)** | 按流程设计、实现、截图并持续多轮验收直到收敛 | **是** | 仅 `frontend_builder` 可写 | [references/mode-iterate.md](references/mode-iterate.md) |
+
+### 意图判定与默认保守原则
+
+1. **只读优先**：只要用户没有明确要求修改业务源码或启动迭代循环，默认落入 `plan`、`design` 或 `review`，**严禁**擅自修改业务源码或运行 `iterate.py`。
+2. **审查子模式细分**：匹配到 `review` 时，根据目标判断子模式——关注页面布局/配色/截图走查用 `visual`；关注 Git diff / 组件实现 / 逻辑隐患用 `code`；关注构建/单测/交互路径/可访问性用 `qa`；要求全面体检用 `all`。
+3. **歧义先确认**：如果用户需求在“只出设计还是直接改代码”、“只做代码审核还是同时做浏览器视觉验收”上存在关键歧义，集中一次向用户确认后再执行。
+
+## 目录与路径解析
+
+先确认当前处于哪种仓库形态：
+
+- **工作台模式**（如当前模板工作台下存在 `projects/<项目名>/` 与 `.design-flow/projects/<项目名>/`）：
+  - **业务项目根目录**：`projects/<项目名>/`（读取业务 `AGENTS.md`、`DESIGN.md`、源码，执行构建和开发服务）。
+  - **证据与设计产物根目录**：`.design-flow/projects/<项目名>/`。
+- **单仓库模式**（直接在已接入或待接入的业务仓库内执行）：
+  - **业务项目根目录**与**产物根目录**均为业务仓库根目录，工作流产物置于 `.design-flow/` 下。
+
+各场景默认归档位置（相对于工作台下的 `.design-flow/projects/<项目名>/` 或单仓下的 `.design-flow/`）：
+
+- `plan`：`requirements/<主题>/`（含 `plan.md`、改前截图、`brief.md`、`references.json`）
+- `design`：`designs/<主题>/`（含 `design-contract.md`、`acceptance.md`、`reference-analysis.md`、可选 `prototype/`）
+- `review`：`reviews/<主题>/`（含 `review-report.md`、`evidence/{visual,code,qa}/`）
+- `iterate`：`iterations/<run_id>/`（由 `iterate.py` 创建与管理）
+
+## 跨场景通用护栏
+
+1. **保留用户既有改动**：运行前记录工作区状态，绝不自动 `git reset`、`clean`、`stash`、`commit` 或 `push`。
+2. **角色隔离与零依赖降级**：子智能体职责边界、委派 5 要素与原生/通用子智能体降级策略见 [references/roles-and-handoff.md](references/roles-and-handoff.md)。
+3. **证据真实性**：实际打开浏览器、查看截图或执行命令后，才能声明通过；截图与日志必须真实非空。未运行或工具受阻的项目如实标为未验证/阻塞，不编造线程 ID、截图或日志。
+4. **产品语言表达**：需求清单、设计契约、验收条目与审查报告正文使用产品与设计语言；仅当技术事实改变用户可见行为、范围、依赖或验收条件时写入正文说明影响，其余工程细节留在交接与证据目录。
+5. **视觉依据**：设计或视觉审查时，优先遵循业务仓库根目录的 `DESIGN.md`；业务仓库没有 `DESIGN.md` 时，参考本 Skill 内置的 [references/visual-principles.md](references/visual-principles.md)。
+
+## 新项目装配（可选）
+
+如果需要在尚未接入本模板的独立业务仓库中安装 `.codex/agents/*.toml` 自定义子智能体，或部署完整 `.design-flow/` 迭代脚本，可使用内置装配脚本（先加 `--dry-run` 预览）：
+
+```bash
+# 仅安装 5 个自定义角色到目标项目（--scope global 可装到 ~/.codex；--merge-config 安全追加 [agents]）
+python3 scripts/setup_workflow.py --mode agents --scope project --target /path/to/repo --merge-config --dry-run
+
+# 完整装配 .design-flow/ 控制器、模板、角色、DESIGN.md 与 .gitignore（不覆盖已有 brief/references/plan）
+python3 scripts/setup_workflow.py --mode full --target /path/to/repo --merge-config --update-gitignore --dry-run
+```
+
+> 注意：`.design-flow/iterate.py` 需要 Python 3.11+；轻量场景（`plan` / `design` / `review`）及 `setup_workflow.py` 在 Python 3.9+ 下即可直接运行。

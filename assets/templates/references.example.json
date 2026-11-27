@@ -1,0 +1,40 @@
+{
+  "references": [
+    {
+      "id": "before_list_desktop",
+      "kind": "image",
+      "source": ".design-flow/references/before-list-desktop.png",
+      "mode": "baseline",
+      "target": "实例列表默认状态",
+      "focus": ["筛选区与列表首屏"],
+      "notes": "用项目环境的实际改前截图替换示例。记录采集版本、路由、视口、角色、用例数据和页面状态。"
+    },
+    {
+      "id": "desktop_design",
+      "kind": "image",
+      "source": ".design-flow/references/design-desktop.png",
+      "mode": "reproduce",
+      "target": "首页桌面端",
+      "focus": ["布局比例", "字号与文字层级", "主要组件形态"],
+      "notes": "示例占位路径，请放入你自己的图片。原稿视口为 1440×900；这里应填写实际尺寸与必须保留的部分。"
+    },
+    {
+      "id": "visual_mood",
+      "kind": "image",
+      "source": ".design-flow/references/style-inspiration.jpg",
+      "mode": "inspiration",
+      "target": "全站视觉风格",
+      "focus": ["配色", "留白", "信息密度"],
+      "notes": "示例占位路径。提取视觉规则，页面内容与用户路径以需求为准。"
+    },
+    {
+      "id": "competitor_flow",
+      "kind": "url",
+      "source": "https://example.com/replace-with-your-reference",
+      "mode": "competitor",
+      "target": "列表筛选与详情交互",
+      "focus": ["筛选入口", "信息组织", "状态反馈"],
+      "notes": "示例占位网址，必须替换为你指定的真实竞品页面。记录实际可访问的界面与状态，无法访问的内容保持未知。"
+    }
+  ]
+}
