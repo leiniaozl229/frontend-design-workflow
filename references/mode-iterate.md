@@ -16,6 +16,7 @@
    - 如果此前已走过[需求拆分模式](mode-plan.md)或[纯 UI/UX 设计模式](mode-design.md)：
      - 将拆好的任务 `brief.md` 覆盖或通过 `--brief` 指定；
      - **直接传入 `--design-dir designs/<主题>`**：控制器会自动将 `design-contract.md`、`acceptance.md`（及 `reference-analysis.md`）复制到本周期根目录和 `inputs/design-seed/` 冻结；若三份基准文档齐全，首轮可直接复用既有设计进入实现与双审查，无需重复调用 `design_architect`；
+     - 设计目录做过多方案对比（`design-contract.md` 含「方案对比与选择」）时，先确认用户已选定方案，再把设计契约和验收条目收敛为选定方案（未选方案只保留在对比记录中并标明不实现），然后再传入 `--design-dir`；评审结论仍为「待定」时向用户确认，不自行冻结。功能 demo 的 worktree 代码可作为实现参考，由 `frontend_builder` 在业务分支按冻结契约实现，不直接合并 demo 分支。
      - 将改前截图登记在 `references.json` 中（`mode: "baseline"`）。
    - 如需启用控制器浏览器采证，可基于 [Playwright 采证模板](../assets/templates/browser-check.example.mjs) 配置项目专属 `.mjs` 脚本并通过 `--browser-check` 传入。
 

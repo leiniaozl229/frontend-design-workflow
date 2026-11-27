@@ -943,7 +943,7 @@
       if (next.panel === undefined) next.panel = panelOpen
       if (store) store.setItem(PENDING_KEY, JSON.stringify(next))
       const url = new URL(global.location.href)
-      for (const key of ['variant', 'scenario', 'autoplay']) url.searchParams.delete(key)
+      for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel']) url.searchParams.delete(key)
       if (url.href === global.location.href) global.location.reload()
       else global.location.replace(url.href)
     }
@@ -1019,8 +1019,14 @@
     }
     function onKey (event) {
       if (!event.isTrusted || config.keyboard === false || event.metaKey || event.ctrlKey || event.altKey) return
-      const target = event.composedPath()[0]
-      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
+      const path = event.composedPath()
+      const target = path[0]
+      if (path.includes(host)) return
+      if (target && target.nodeType === 1 && target !== document.body && target !== document.documentElement) {
+        if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY|VIDEO|AUDIO|IFRAME)$/.test(target.tagName)) return
+        const role = target.getAttribute('role') || ''
+        if (/^(button|link|tab|menuitem\w*|option|checkbox|radio|switch|slider|spinbutton|combobox|listbox|textbox|treeitem|gridcell)$/.test(role)) return
+      }
       if (event.key === ' ') { event.preventDefault(); state.status === 'playing' ? pause() : play() }
       else if (event.key === 'ArrowRight') { event.preventDefault(); step() }
       else if (event.key === 'r' || event.key === 'R') { restart() }
