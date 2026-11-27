@@ -210,6 +210,7 @@
     .tree code { font-size: inherit; }
     .guide .tree dd { font-size: inherit; }
     .docs-group { min-width: 0; }
+    .structure-note { margin-top: 10px; }
     .docs-group h3 { margin-bottom: 7px; }
     .docs-group dl { display: grid; gap: 6px; }
     .docs-group dl > div { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); }
@@ -380,12 +381,12 @@
   <header class="toolbar frame">
     <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#network"/></svg></span>工作流指南</div>
     <nav aria-label="页面导航">
-      <div class="nav-links"><a href="#skill-modes">场景路由</a><a href="#architecture">运行架构</a><a href="#controller-logic">调度与判定</a><a href="#document-flow">文档流转</a><a href="#usage">使用流程</a><a href="#practices">最佳实践</a><a href="#outputs">产物与目录</a><a href="#documents">相关文档</a></div>
+      <div class="nav-links"><a href="#skill-modes">场景路由</a><a href="#architecture">运行架构</a><a href="#controller-logic">调度与判定</a><a href="#document-flow">文档流转</a><a href="#usage">使用流程</a><a href="#practices">最佳实践</a><a href="#outputs">产物与目录</a><a href="#structure">目录结构</a><a href="#documents">相关文档</a></div>
     </nav>
   </header>
   <main class="frame">
     <header class="hero">
-      <div><h1>前端设计工作流</h1><p>按场景路由需求拆分、纯 UI/UX 设计、独立视觉/代码/QA 审查与有界多轮迭代闭环。</p></div>
+      <div><h1>前端设计工作流</h1><p>按场景路由需求拆分、纯 UI/UX 设计、独立视觉/代码/QA 审查与有界多轮迭代闭环。不绑定特定智能体工具，在 Codex、OpenCode、Antigravity 等支持子智能体的环境中通用。</p></div>
       <div class="metrics" aria-label="架构摘要">
         <div class="metric"><b>4</b><span>个使用场景</span><svg class="icon" aria-hidden="true"><use href="#layers"/></svg></div>
         <div class="metric"><b>5</b><span>个专业角色</span><svg class="icon" aria-hidden="true"><use href="#people"/></svg></div>
@@ -397,7 +398,7 @@
         <section class="card" id="skill-modes" aria-labelledby="skill-modes-title">
           <header class="card-head">
             <h2 id="skill-modes-title">Skill 四场景按需路由</h2>
-            <a class="source-link" href="skills/frontend-design-workflow/SKILL.md">查看 SKILL.md</a>
+            <a class="source-link" href="SKILL.md">查看 SKILL.md</a>
           </header>
           <div class="practice-grid">
             <article class="practice">
@@ -485,12 +486,12 @@
         <section class="card" id="controller-logic" aria-labelledby="controller-logic-title">
           <header class="card-head">
             <h2 id="controller-logic-title"><code>iterate.py</code> 如何调度和判定</h2>
-            <a class="source-link" href=".design-flow/iterate.py">查看控制器源码</a>
+            <a class="source-link" href="assets/design-flow/iterate.py">查看控制器源码</a>
           </header>
           <p class="controller-intro">正式启动时，控制器取得运行锁，冻结需求、参考、单轮模板与结果格式，并保存起始源码快照。</p>
           <ol class="ordered-steps schedule-steps" role="list" aria-label="控制器每轮的执行顺序">
             <li><span class="round-icon" aria-hidden="true">1</span><div><h3>检查预算与基准</h3><p>检查是否还有轮次和总时间预算，核对冻结文件。本轮限时取单轮上限和剩余总时间中的较小值。</p></div></li>
-            <li><span class="round-icon" aria-hidden="true">2</span><div><h3>生成提示词并交接</h3><p>用模板生成 <code>prompt.txt</code>，带入冻结输入、轮号和上一轮结果。桌面模式交给当前聊天，CLI 模式启动一次 <code>codex exec</code>。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">2</span><div><h3>生成提示词并交接</h3><p>用模板生成 <code>prompt.txt</code>，带入冻结输入、轮号和上一轮结果。默认交给启动控制器的当前对话，CLI 模式启动一次 <code>codex exec</code>。</p></div></li>
             <li><span class="round-icon" aria-hidden="true">3</span><div><h3>归档与校验</h3><p>本轮收尾时保存源码快照，校验结果字段、角色记录、验收条目和证据路径。视觉及响应式通过时须引用本轮截图。</p></div></li>
             <li><span class="round-icon" aria-hidden="true">4</span><div><h3>更新记录与状态</h3><p>首个有效审查结果确立冻结的基准文档和验收定义。控制器更新最佳轮次与停滞计数，将状态和原因写入 <code>loop.json</code>，把各轮摘要写入 <code>history.md</code>。</p></div></li>
           </ol>
@@ -524,7 +525,7 @@
             <section class="doc-phase" aria-labelledby="doc-input-title">
               <h3 id="doc-input-title">启动时冻结</h3>
               <div class="doc-chain">
-                <div class="doc-node"><h4>原始输入</h4><p><code>brief.md</code>、<code>iteration.md</code>、<code>references.json</code> 和本地参考图、<code>iteration.schema.json</code>。</p></div>
+                <div class="doc-node"><h4>原始输入</h4><p><code>brief.md</code>、<code>iteration.md</code>、<code>references.json</code>（可为空）和本地参考图、<code>iteration.schema.json</code>。</p></div>
                 <div class="doc-link">复制并记录哈希<span class="doc-wire" aria-hidden="true"></span></div>
                 <div class="doc-node doc-frozen"><h4><code>inputs/</code> 冻结副本</h4><p>本周期各轮共用同一份快照。控制器在轮次前后核对哈希。</p></div>
                 <div class="doc-link">展开单轮模板<span class="doc-wire" aria-hidden="true"></span></div>
@@ -536,7 +537,7 @@
               <h3 id="doc-dispatch-title">主控按任务交给各角色</h3>
               <div class="doc-node doc-host">
                 <h4>单轮主控</h4>
-                <p>桌面聊天通过 <code>desktop-handoff.json</code> 找到提示词。CLI 从标准输入接收提示词正文。主控读取仓库的 <code>AGENTS.md</code>，委派时注明文件路径、修改边界和完成条件。</p>
+                <p>当前对话通过 <code>desktop-handoff.json</code> 找到提示词。CLI 从标准输入接收提示词正文。主控读取仓库的 <code>AGENTS.md</code>，委派时注明文件路径、修改边界和完成条件。已安装原生角色时按角色名委派，否则启动通用子智能体并附上 <code>.design-flow/roles/&lt;角色&gt;.md</code>。</p>
               </div>
               <div class="doc-link doc-down">首轮设计<span class="doc-wire" aria-hidden="true"></span></div>
               <div class="doc-chain doc-design">
@@ -567,7 +568,7 @@
               <div class="doc-chain">
                 <div class="doc-node">
                   <h4>主控汇总当轮结果</h4>
-                  <p><code>round-report.md</code> 记录复核和视觉建议。主控同时提交结构化结果与证据路径，桌面模式使用 <code>desktop-result.json</code>。</p>
+                  <p><code>round-report.md</code> 记录复核和视觉建议。主控同时提交结构化结果与证据路径，对话执行使用 <code>desktop-result.json</code>。</p>
                 </div>
                 <div class="doc-link">校验并归档<span class="doc-wire" aria-hidden="true"></span></div>
                 <div class="doc-node">
@@ -588,24 +589,29 @@
       <div class="guide">
         <section class="card" id="usage" aria-labelledby="usage-title">
           <header class="card-head"><h2 id="usage-title">从需求到正式运行</h2></header>
-          <ol class="ordered-steps" role="list">
-            <li><span class="round-icon" aria-hidden="true">1</span><div><h3>写明需求</h3><p>在 <code>.design-flow/brief.md</code> 写目标、改动边界、必须保留的行为和关键验收场景。首轮会在实现前把这些场景写成具体条目。</p></div></li>
-            <li><span class="round-icon" aria-hidden="true">2</span><div><h3>登记参考</h3><p>在 <code>references.json</code> 登记至少一份图片或 URL，注明目标区域和参考重点。按用途选用还原、灵感或竞品模式。</p></div></li>
-            <li><span class="round-icon" aria-hidden="true">3</span><div><h3>先预检再启动</h3><p>在 Git 仓库根目录检查 Python 3.11+、执行端的角色加载和浏览器能力。<code>--dry-run</code> 预览提示词，无需调用模型或生成运行目录。</p></div></li>
+          <ol class="ordered-steps schedule-steps" role="list">
+            <li><span class="round-icon" aria-hidden="true">1</span><div><h3>装配到业务仓库</h3><p>用 <code>scripts/setup_workflow.py --mode full</code> 部署 <code>.design-flow/</code> 控制器、角色规程、模板和 <code>DESIGN.md</code>。需要原生角色时加 <code>--harness</code>，不加则由通用子智能体加载角色规程。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">2</span><div><h3>写明需求</h3><p>在 <code>.design-flow/brief.md</code> 写目标、改动边界、必须保留的行为和关键验收场景。首轮会在实现前把这些场景写成具体条目。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">3</span><div><h3>登记参考（可选）</h3><p>在 <code>references.json</code> 登记图片或 URL，注明目标区域和参考重点，按用途选用基线、还原、灵感或竞品模式。清单为空时，以需求、<code>DESIGN.md</code> 和既有页面作为视觉依据。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">4</span><div><h3>先预检再启动</h3><p>在 Git 仓库根目录检查 Python 3.9+、子智能体能力和浏览器能力。<code>--dry-run</code> 预览提示词，无需调用模型或生成运行目录。</p></div></li>
           </ol>
+          <div class="guide-subsection">
+            <h3>原生角色安装位置</h3>
+            <p><code>--harness codex</code> 生成 <code>.codex/agents/*.toml</code> 并合并 <code>.codex/config.toml</code>；<code>--harness opencode</code> 生成 <code>.opencode/agents/*.md</code>；<code>--harness antigravity</code> 生成 <code>.agents/agents/*.md</code>。可重复传入或使用 <code>all</code>，<code>--mode agents --scope global</code> 安装到各工具的用户目录。只读角色在 Codex 中设为只读沙箱，在 OpenCode 中禁止编辑文件，在 Antigravity 中由规程约束。</p>
+          </div>
           <div class="mode-grid">
             <article class="mode" aria-labelledby="desktop-title">
-              <h3 id="desktop-title">Codex 桌面聊天（默认）</h3>
-              <p>在项目聊天里请当前会话担任主控，先预检，通过后后台启动。主控逐轮读取 <code>desktop-handoff.json</code>，在本聊天委派子智能体，停写并完成审查后原子提交 <code>desktop-result.json</code>，跟进到终态。</p>
+              <h3 id="desktop-title">当前对话执行（默认）</h3>
+              <p>在任意支持后台命令和子智能体的工具里，请当前对话担任主控，先预检，通过后后台启动。主控逐轮读取 <code>desktop-handoff.json</code>，在本对话委派子智能体，停写并完成审查后原子提交 <code>desktop-result.json</code>，跟进到终态。需要 Python 3.9+。</p>
               <div class="command-list">
-                <div class="command-row"><pre class="command"><code id="desktop-preflight">python3.12 .design-flow/iterate.py --dry-run</code></pre><button class="copy" type="button" data-copy="desktop-preflight" aria-label="复制桌面预检命令">复制</button></div>
-                <div class="command-row"><pre class="command"><code id="desktop-start">python3.12 .design-flow/iterate.py</code></pre><button class="copy" type="button" data-copy="desktop-start" aria-label="复制桌面启动命令">复制</button></div>
+                <div class="command-row"><pre class="command"><code id="desktop-preflight">python3 .design-flow/iterate.py --dry-run</code></pre><button class="copy" type="button" data-copy="desktop-preflight" aria-label="复制对话执行预检命令">复制</button></div>
+                <div class="command-row"><pre class="command"><code id="desktop-start">python3 .design-flow/iterate.py</code></pre><button class="copy" type="button" data-copy="desktop-start" aria-label="复制对话执行启动命令">复制</button></div>
               </div>
               <p class="copy-status" role="status"></p>
             </article>
             <article class="mode" aria-labelledby="cli-title">
-              <h3 id="cli-title">命令行自动调度</h3>
-              <p>从终端独立执行时显式选择 <code>--executor cli</code>，并使用已登录且支持本项目角色的 Codex CLI。控制器每轮启动一次 <code>codex exec</code>，校验提交的结构化结果、存档并决定下一轮。</p>
+              <h3 id="cli-title">Codex CLI 无人值守</h3>
+              <p>从终端独立执行时显式选择 <code>--executor cli</code>。需要 Python 3.11+、已登录的 Codex CLI，以及用 <code>--harness codex</code> 安装的原生角色。控制器每轮启动一次 <code>codex exec</code>，校验提交的结构化结果、存档并决定下一轮。</p>
               <div class="command-list">
                 <div class="command-row"><pre class="command"><code id="cli-preflight">python3.12 .design-flow/iterate.py --executor cli --dry-run</code></pre><button class="copy" type="button" data-copy="cli-preflight" aria-label="复制 CLI 预检命令">复制</button></div>
                 <div class="command-row"><pre class="command"><code id="cli-start">python3.12 .design-flow/iterate.py --executor cli</code></pre><button class="copy" type="button" data-copy="cli-start" aria-label="复制 CLI 启动命令">复制</button></div>
@@ -615,8 +621,8 @@
           </div>
           <div class="guide-subsection">
             <h3>运行选项</h3>
-            <p>示例使用 Python 3.12 和默认输入路径。可换成本机的 Python 3.11+，用 <code>--brief</code>、<code>--references</code> 指定输入，用 <code>--design-dir</code> 继承纯设计产物，用 <code>--history</code> 引用旧周期，或基于 <a href=".design-flow/browser-check.example.mjs"><code>browser-check.example.mjs</code></a> 通过 <code>--browser-check</code> 运行采证脚本。</p>
-            <p>默认每轮最多安排 3 个重点缺陷。预算及参数见 <a href="README.md">README.md</a>。旧单次入口见 <a href="SINGLE_RUN_GUIDE.md">SINGLE_RUN_GUIDE.md</a>。</p>
+            <p>示例使用默认输入路径，CLI 示例中的 <code>python3.12</code> 可换成本机任一 Python 3.11+。用 <code>--brief</code>、<code>--references</code> 指定输入，用 <code>--design-dir</code> 继承纯设计产物，用 <code>--history</code> 引用旧周期，或基于 <a href="assets/templates/browser-check.example.mjs"><code>browser-check.example.mjs</code></a> 通过 <code>--browser-check</code> 运行采证脚本。</p>
+            <p>默认每轮最多安排 3 个重点缺陷。完整参数用 <code>python3 .design-flow/iterate.py --help</code> 查看，执行规程见 <a href="references/mode-iterate.md"><code>mode-iterate.md</code></a>。</p>
           </div>
         </section>
 
@@ -662,7 +668,67 @@
             </div>
           </div>
           <div class="guide-subsection">
-            <p>桌面模式的交接文件、CLI 的 <code>events.jsonl</code> 与 <code>stderr.log</code>，以及启用采证脚本时的 <code>browser-check.json</code> 都位于当轮目录。提前中断的运行可能只生成部分文件。</p>
+            <p>对话执行的交接文件、CLI 的 <code>events.jsonl</code> 与 <code>stderr.log</code>，以及启用采证脚本时的 <code>browser-check.json</code> 都位于当轮目录。提前中断的运行可能只生成部分文件。</p>
+          </div>
+        </section>
+
+        <section class="card" id="structure" aria-labelledby="structure-title">
+          <header class="card-head"><h2 id="structure-title">目录结构总览</h2></header>
+          <div class="docs-grid">
+            <div class="docs-group">
+              <h3>Skill 目录</h3>
+              <div class="tree">
+                <code>frontend-design-workflow/</code>
+                <dl aria-label="Skill 目录结构">
+                  <dt><code class="branch" aria-hidden="true">├─ </code><a href="SKILL.md"><code>SKILL.md</code></a></dt><dd>入口：场景路由、目录约定、通用护栏</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>workflow-architecture.html</code></dt><dd>本页，给人看的工作流指南</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><a href="agents/openai.yaml"><code>agents/openai.yaml</code></a></dt><dd>Skill 展示名称与默认提示</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>references/</code></dt><dd>按场景读取的规程</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/mode-plan.md"><code>mode-plan.md</code></a></dt><dd>需求拆分 <code>plan</code></dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/mode-design.md"><code>mode-design.md</code></a></dt><dd>纯 UI/UX 设计 <code>design</code></dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/mode-review.md"><code>mode-review.md</code></a></dt><dd>独立审查 <code>review</code></dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/mode-iterate.md"><code>mode-iterate.md</code></a></dt><dd>完整迭代 <code>iterate</code></dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/roles-and-handoff.md"><code>roles-and-handoff.md</code></a></dt><dd>角色职责、委派与并发协调</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/visual-principles.md"><code>visual-principles.md</code></a></dt><dd>内置视觉原则，装配为 <code>DESIGN.md</code></dd>
+                  <dt><code class="branch" aria-hidden="true">│  └─ </code><code>roles/</code></dt><dd>五个角色的唯一定义</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>assets/</code></dt><dd>装配到业务仓库的文件</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><code>design-flow/</code></dt><dd>迭代控制器，装配到 <code>.design-flow/</code></dd>
+                  <dt><code class="branch" aria-hidden="true">│  │  ├─ </code><a href="assets/design-flow/iterate.py"><code>iterate.py</code></a></dt><dd>多轮迭代控制器</dd>
+                  <dt><code class="branch" aria-hidden="true">│  │  ├─ </code><a href="assets/design-flow/iteration.md"><code>iteration.md</code></a>&nbsp;·&nbsp;<code>.schema.json</code></dt><dd>单轮主控模板与结果格式</dd>
+                  <dt><code class="branch" aria-hidden="true">│  │  ├─ </code><a href="assets/design-flow/source_snapshot.py"><code>source_snapshot.py</code></a></dt><dd>每轮源码快照</dd>
+                  <dt><code class="branch" aria-hidden="true">│  │  └─ </code><code>run.py</code>&nbsp;·&nbsp;<code>orchestrator.md</code></dt><dd>旧单次入口（仅 Codex CLI）</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><code>templates/</code></dt><dd>需求、清单、参考、审查报告与浏览器采证模板</dd>
+                  <dt><code class="branch" aria-hidden="true">│  └─ </code><code>codex/</code></dt><dd>Codex 角色所需的 <code>[agents]</code> 配置片段</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>scripts/</code></dt><dd>可直接运行的工具脚本</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="scripts/setup_workflow.py"><code>setup_workflow.py</code></a></dt><dd>安装原生角色或完整装配</dd>
+                  <dt><code class="branch" aria-hidden="true">│  └─ </code><a href="scripts/collect_review_context.py"><code>collect_review_context.py</code></a></dt><dd>只读采集 Git 版本与 diff</dd>
+                  <dt><code class="branch" aria-hidden="true">└─ </code><code>tests/</code></dt><dd>脚本与控制器的离线测试</dd>
+                </dl>
+              </div>
+            </div>
+            <div class="docs-group">
+              <h3>装配后的业务仓库</h3>
+              <div class="tree">
+                <code>&lt;业务仓库&gt;/</code>
+                <dl aria-label="装配后的业务仓库目录结构">
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>AGENTS.md</code></dt><dd>业务项目约定，由项目自行维护</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>DESIGN.md</code></dt><dd>视觉原则，已有时保留</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>.codex/agents/</code></dt><dd><code>--harness codex</code> 时生成</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>.opencode/agents/</code></dt><dd><code>--harness opencode</code> 时生成</dd>
+                  <dt><code class="branch" aria-hidden="true">├─ </code><code>.agents/agents/</code></dt><dd><code>--harness antigravity</code> 时生成</dd>
+                  <dt><code class="branch" aria-hidden="true">└─ </code><code>.design-flow/</code></dt><dd>工作流输入、控制器与全部产物</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>iterate.py</code>&nbsp;等</dt><dd>控制器、模板与结果格式，<code>--force</code> 时更新</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>roles/</code></dt><dd>角色规程，供通用子智能体加载</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>brief.md</code>&nbsp;·&nbsp;<code>references.json</code></dt><dd>当前需求与参考，升级时保留</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>requirements/&lt;主题&gt;/</code></dt><dd><code>plan</code>：清单、改前截图、Brief</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>designs/&lt;主题&gt;/</code></dt><dd><code>design</code>：设计契约、验收、原型</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>reviews/&lt;主题&gt;/</code></dt><dd><code>review</code>：审查报告与证据</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>iterations/&lt;运行 ID&gt;/</code></dt><dd><code>iterate</code>：每轮记录，结构见上一节</dd>
+                  <dt><code class="branch" aria-hidden="true">   └─ </code><code>runs/</code></dt><dd>旧单次入口的运行记录</dd>
+                </dl>
+              </div>
+              <p class="structure-note">工作台模式下，业务源码位于 <code>projects/&lt;项目名&gt;/</code>，需求、参考和全部产物位于 <code>.design-flow/projects/&lt;项目名&gt;/</code>，控制器与角色仍在工作台根目录。<code>iterations/</code>、<code>runs/</code> 与运行锁可用 <code>--update-gitignore</code> 加入忽略列表。</p>
+            </div>
           </div>
         </section>
 
@@ -670,25 +736,25 @@
           <header class="card-head"><h2 id="documents-title">相关文档与目录职责</h2></header>
           <div class="docs-grid">
             <div class="docs-group">
-              <h3>使用与协作</h3>
+              <h3>Skill 内的文档</h3>
               <dl>
-                <div><dt><a href="README.md"><code>README.md</code></a></dt><dd>持续迭代入口、参数、状态与浏览器采证。</dd></div>
-                <div><dt><a href="AGENTS.md"><code>AGENTS.md</code></a></dt><dd>角色协作、文件归属与验收规则。</dd></div>
-                <div><dt><a href="DESIGN.md"><code>DESIGN.md</code></a></dt><dd>跨周期复用的视觉原则，供首轮设计和每轮视觉审查使用。</dd></div>
-                <div><dt><a href=".design-flow/brief.md">需求模板</a> · <a href=".design-flow/references.example.json">参考示例</a></dt><dd>填写需求与参考清单时使用。</dd></div>
-                <div><dt><a href="README.md#退出码与测试">退出码与测试</a></dt><dd>离线测试命令与验证范围。</dd></div>
-                <div><dt><a href="SINGLE_RUN_GUIDE.md"><code>SINGLE_RUN_GUIDE.md</code></a></dt><dd>旧入口 <code>run.py</code> 的使用方式。</dd></div>
+                <div><dt><a href="SKILL.md"><code>SKILL.md</code></a></dt><dd>场景路由、目录约定、通用护栏与装配命令。</dd></div>
+                <div><dt><a href="references/roles-and-handoff.md"><code>roles-and-handoff.md</code></a></dt><dd>角色职责、委派方式、并发与浏览器协调。</dd></div>
+                <div><dt><a href="references/roles/design_architect.md"><code>references/roles/</code></a></dt><dd>五个专业角色的唯一定义（含只读 <code>design_architect</code> 与 <code>code_reviewer</code>），装配时转换为各工具的原生角色。</dd></div>
+                <div><dt><a href="references/visual-principles.md"><code>visual-principles.md</code></a></dt><dd>内置视觉原则。业务仓库没有 <code>DESIGN.md</code> 时使用，完整装配时复制为目标仓库的 <code>DESIGN.md</code>。</dd></div>
+                <div><dt><a href="assets/templates/brief.md">需求模板</a> · <a href="assets/templates/references.example.json">参考示例</a></dt><dd>填写需求与参考清单时使用。</dd></div>
+                <div><dt><code>tests/</code></dt><dd>脚本与控制器的离线测试：<code>python3 -B -m unittest discover -s tests</code>。</dd></div>
               </dl>
             </div>
             <div class="docs-group">
-              <h3>执行与归档</h3>
+              <h3>脚本与业务仓库归档</h3>
               <dl>
-                <div><dt><code>.design-flow/</code></dt><dd>需求、参考、<a href=".design-flow/iterate.py">控制器</a>、<a href=".design-flow/iteration.md">单轮模板</a>、<a href=".design-flow/iteration.schema.json">结果格式</a>与<a href=".design-flow/source_snapshot.py">快照工具</a>。</dd></div>
-                <div><dt><a href="skills/frontend-design-workflow/SKILL.md"><code>skills/frontend-design-workflow/</code></a></dt><dd>多场景自包含 Skill 包，含四场景规程、自动同步角色规范、Diff 上下文采集与一键装配脚本。</dd></div>
-                <div><dt><code>.codex/agents/</code></dt><dd>五个专业角色（含只读 <code>design_architect</code> 与静态代码审核 <code>code_reviewer</code>），配合 <a href=".codex/config.toml"><code>.codex/config.toml</code></a> 使用。</dd></div>
-                <div><dt><code>.design-flow/iterations/</code></dt><dd>持续迭代的正式记录，由控制器管理。</dd></div>
-                <div><dt><code>.design-flow/reviews/</code></dt><dd>可选的主题复核归档，可链接正式运行及证据。</dd></div>
-                <div><dt><code>.design-flow/runs/</code></dt><dd>旧单次入口的运行记录。</dd></div>
+                <div><dt><a href="scripts/setup_workflow.py"><code>setup_workflow.py</code></a></dt><dd>为 Codex、OpenCode、Antigravity 安装原生角色，或完整装配 <code>.design-flow/</code>。</dd></div>
+                <div><dt><a href="scripts/collect_review_context.py"><code>collect_review_context.py</code></a></dt><dd>只读采集代码审查所需的 Git 版本与 diff 摘要。</dd></div>
+                <div><dt><code>assets/design-flow/</code></dt><dd><a href="assets/design-flow/iterate.py">控制器</a>、<a href="assets/design-flow/iteration.md">单轮模板</a>、<a href="assets/design-flow/iteration.schema.json">结果格式</a>与<a href="assets/design-flow/source_snapshot.py">快照工具</a>，装配后位于业务仓库 <code>.design-flow/</code>。</dd></div>
+                <div><dt><code>.design-flow/iterations/</code></dt><dd>业务仓库中持续迭代的正式记录，由控制器管理。</dd></div>
+                <div><dt><code>.design-flow/requirements/</code> · <code>designs/</code> · <code>reviews/</code></dt><dd>需求拆分、纯设计与独立审查的归档目录。</dd></div>
+                <div><dt><code>.design-flow/runs/</code></dt><dd>旧单次入口 <code>run.py</code>（仅 Codex CLI）的运行记录。</dd></div>
               </dl>
             </div>
           </div>
