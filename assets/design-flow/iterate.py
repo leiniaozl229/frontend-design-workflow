@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded, reference-driven Codex iterations. No model calls occur in dry-run."""
+"""Bounded, reference-driven frontend iterations. No model calls occur in dry-run."""
 
 from __future__ import annotations
 
@@ -107,12 +107,10 @@ def supported_image(path: Path) -> bool:
             (suffix == ".webp" and header.startswith(b"RIFF") and header[8:12] == b"WEBP"))
 
 
-def load_references(project: Path, path: Path, allow_empty: bool = False) -> list[dict]:
+def load_references(project: Path, path: Path) -> list[dict]:
     data = json.loads(path.read_text(encoding="utf-8"))
     legacy.checked_object(data, {"references"}, "参考清单")
     refs = unique_rows(data["references"], {"id", "kind", "source", "mode", "target", "focus", "notes"}, "id", "参考")
-    if not refs and not allow_empty:
-        raise WorkflowError("请在 references.json 中提供至少一个参考图片或竞品 URL。")
     for ref_id, ref in refs.items():
         if not re.fullmatch(r"[A-Za-z0-9_-]+", ref_id):
             raise WorkflowError(f"参考 ID 只能使用字母、数字、下划线或连字符：{ref_id}")
@@ -289,7 +287,7 @@ def desktop_handoff(output_root: Path, round_dir: Path) -> str:
 
 ## 本轮桌面执行交接
 
-本轮由当前 Codex 桌面聊天担任主控。直接调用本聊天的原生子智能体工具，按本轮角色要求委派。
+本轮由启动控制器的当前对话担任主控。使用本对话所在智能体工具的子智能体能力，按本轮角色要求委派。
 读取 `{directory}/desktop-handoff.json` 取得冻结 schema、提交路径、停止信号和截止时间。
 子智能体全部完成、源码停写且证据落盘后，将相同的最终 JSON 先写入本轮临时文件，再原子重命名到
 `{directory}/desktop-result.json`。控制器校验并写入正式结果。提交后保持源码停写，等待下一轮交接或终态。
@@ -784,7 +782,7 @@ def main(argv: list[str] | None = None) -> int:
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--project", default=".", help="已接入工作流的业务 Git 根目录（默认当前目录）")
     target.add_argument("--workspace-project", metavar="NAME",
-                        help="桌面模式下运行工作台 projects/NAME 中的项目，输入与产物存放在 .design-flow/projects/NAME")
+                        help="对话执行时运行工作台 projects/NAME 中的项目，输入与产物存放在 .design-flow/projects/NAME")
     parser.add_argument("--brief", help="需求文件，默认读取所选项目的 brief.md")
     parser.add_argument("--references", help="参考清单，默认读取所选项目的 references.json")
     parser.add_argument("--max-rounds", type=int, default=6)
@@ -795,7 +793,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--patience", type=int, default=2)
     parser.add_argument("--fixes-per-round", type=int, default=3)
     parser.add_argument("--executor", choices=("desktop", "cli"), default="desktop",
-                        help="desktop 将每轮交给当前 Codex 桌面聊天，cli 逐轮调用 Codex CLI（默认 %(default)s）")
+                        help="desktop 将每轮交给启动控制器的当前对话（任意支持子智能体的 harness），"
+                             "cli 逐轮调用 Codex CLI（默认 %(default)s）")
     parser.add_argument("--model", help="为 CLI 执行指定模型")
     parser.add_argument("--browser-check", metavar="SCRIPT.mjs",
                         help="选择本地浏览器检查模块。控制器在当前权限下运行它，只接受本轮采证信号。")
@@ -808,9 +807,9 @@ def main(argv: list[str] | None = None) -> int:
     if any(getattr(args, key) <= 0 for key in ("max_rounds", "max_seconds", "round_seconds", "patience", "fixes_per_round")):
         parser.error("轮次、时间、停滞和修复数量必须大于 0")
     if args.executor == "desktop" and args.model is not None:
-        parser.error("桌面执行沿用当前聊天的模型；--model 适用于 CLI 执行。")
+        parser.error("对话执行沿用当前对话的模型；--model 适用于 CLI 执行。")
     if args.workspace_project is not None and args.executor != "desktop":
-        parser.error("--workspace-project 用于在工作台的 Codex 桌面聊天中执行。")
+        parser.error("--workspace-project 用于在工作台的当前对话中执行。")
     if args.snapshot_max_mib is not None and args.snapshot_max_mib <= 0:
         parser.error("--snapshot-max-mib 必须大于 0。")
     try:
@@ -825,8 +824,10 @@ def main(argv: list[str] | None = None) -> int:
         brief_path = run_root / "brief.md" if args.brief is None else output_root / args.brief
         refs_path = (run_root / "references.json" if args.references is None
                      else output_root / args.references).resolve()
-        brief = legacy.load_brief_and_agents(workflow_root, str(brief_path))
-        refs = load_references(output_root, refs_path, args.dry_run)
+        brief = legacy.load_brief(workflow_root, str(brief_path))
+        if args.executor == "cli":
+            legacy.check_codex_agents(workflow_root)
+        refs = load_references(output_root, refs_path)
         template_path, schema_path = flow / "iteration.md", flow / "iteration.schema.json"
         template = template_path.read_text(encoding="utf-8")
         if not isinstance(json.loads(schema_path.read_text(encoding="utf-8")), dict):
@@ -855,15 +856,13 @@ def main(argv: list[str] | None = None) -> int:
         values = prompt_values(output_root, series, round_dir, preview, 1, None, history, args.fixes_per_round)
         prompt = render_prompt(template, values, project=project, workspace=workspace)
         if args.dry_run:
-            if not refs:
-                print("预览提示：正式运行前需要在参考清单中添加至少一个图片或 URL。", file=sys.stderr)
             if design_dir is not None and design_seed:
                 preseeded_all = set(BASELINE_FILES) <= set(design_seed)
                 prompt += design_handoff(output_root, design_dir, list(design_seed), preseeded_all)
             if browser:
                 prompt += browser_handoff(output_root, round_dir)
             if args.executor == "desktop":
-                print("桌面执行预览（正式运行会冻结输入，并等待当前聊天接手每轮交接）。")
+                print("对话执行预览（正式运行会冻结输入，并等待当前对话接手每轮交接）。")
                 prompt += desktop_handoff(output_root, round_dir)
             else:
                 images = [inside_file(project, ref["source"]) for ref in refs if ref["kind"] == "image"]

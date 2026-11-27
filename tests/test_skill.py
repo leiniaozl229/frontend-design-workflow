@@ -1,0 +1,297 @@
+"""Offline tests for the frontend-design-workflow skill package and installer."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import py_compile
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+try:
+    import tomllib  # type: ignore[import-not-found]
+except ModuleNotFoundError:
+    tomllib = None
+
+SKILL_ROOT = Path(__file__).resolve().parents[1]
+SETUP_SCRIPT = SKILL_ROOT / "scripts" / "setup_workflow.py"
+COLLECT_SCRIPT = SKILL_ROOT / "scripts" / "collect_review_context.py"
+EXPECTED_ROLES = (
+    "design_architect",
+    "frontend_builder",
+    "visual_reviewer",
+    "qa_reviewer",
+    "code_reviewer",
+)
+READ_ONLY_ROLES = ("design_architect", "code_reviewer")
+LINK_PATTERN = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+# UTF-8 Chinese text decoded as Latin-1 shows up as characters in this range.
+MOJIBAKE = re.compile(r"[\u0080-\u00ff]")
+
+spec = importlib.util.spec_from_file_location("setup_workflow_test_module", SETUP_SCRIPT)
+setup = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(setup)
+
+
+def run_setup(*args: str, env: dict | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SETUP_SCRIPT), *args], capture_output=True, text=True,
+                          check=False, env=env)
+
+
+def frontmatter(text: str) -> dict[str, str]:
+    block = text.split("---\n", 2)[1]
+    return {key.strip(): value.strip() for key, _, value in
+            (line.partition(":") for line in block.splitlines() if not line.startswith(" "))}
+
+
+class SkillPackageTests(unittest.TestCase):
+    def test_skill_metadata_and_links(self) -> None:
+        skill_md = SKILL_ROOT / "SKILL.md"
+        content = skill_md.read_text(encoding="utf-8")
+        self.assertTrue(content.startswith("---\n"))
+        meta = content.split("---\n", 2)[1]
+        self.assertIn("name: frontend-design-workflow", meta)
+        self.assertIn("description:", meta)
+        self.assertIn("不要触发", meta)
+
+        yaml_text = (SKILL_ROOT / "agents" / "openai.yaml").read_text(encoding="utf-8")
+        for key in ("display_name:", "short_description:", "default_prompt:", "allow_implicit_invocation:"):
+            self.assertIn(key, yaml_text)
+
+        for md_file in [skill_md, *sorted((SKILL_ROOT / "references").rglob("*.md"))]:
+            text = md_file.read_text(encoding="utf-8")
+            for raw_target in LINK_PATTERN.findall(text):
+                target = raw_target.split("#", 1)[0].strip()
+                if not target or target.startswith(("http://", "https://", "mailto:")):
+                    continue
+                resolved = (md_file.parent / target).resolve()
+                self.assertTrue(resolved.is_relative_to(SKILL_ROOT), f"{md_file} 中的链接越出 Skill 目录：{raw_target}")
+                self.assertTrue(resolved.exists(), f"{md_file} 中的链接目标缺失：{raw_target}")
+                if resolved.is_file():
+                    self.assertGreater(resolved.stat().st_size, 0, f"{md_file} 中的链接目标为空：{raw_target}")
+
+    def test_role_files_are_neutral_and_readable(self) -> None:
+        roles = setup.load_roles()
+        self.assertEqual([role["name"] for role in roles], list(EXPECTED_ROLES))
+        for role in roles:
+            with self.subTest(role=role["name"]):
+                self.assertEqual(role["read_only"], role["name"] in READ_ONLY_ROLES)
+                for field in ("description", "instructions"):
+                    self.assertIsNone(MOJIBAKE.search(role[field]), f"{role['name']}.{field} 含乱码")
+                    self.assertRegex(role[field], r"[\u4e00-\u9fff]")
+                self.assertNotIn("Codex", role["instructions"])
+
+    def test_role_parser_rejects_malformed_files(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            path = Path(tmp) / "qa_reviewer.md"
+            for text in (
+                "no frontmatter\n",
+                "---\nname: qa_reviewer\ndescription: x\n---\n\nbody\n",
+                "---\nname: other\ndescription: x\nread_only: false\n---\n\nbody\n",
+                "---\nname: qa_reviewer\ndescription: x\nread_only: maybe\n---\n\nbody\n",
+                "---\nname: qa_reviewer\ndescription: x\nread_only: false\n---\n\n",
+            ):
+                path.write_text(text, encoding="utf-8")
+                with self.subTest(text=text), self.assertRaises(ValueError):
+                    setup.load_role(path)
+
+    def test_harness_renderers_preserve_role_content(self) -> None:
+        for role in setup.load_roles():
+            with self.subTest(role=role["name"]):
+                codex = setup.render_codex(role)
+                if tomllib is not None:
+                    data = tomllib.loads(codex)
+                    self.assertEqual(data["name"], role["name"])
+                    self.assertEqual(data["description"], role["description"])
+                    self.assertEqual(data["developer_instructions"].strip(), role["instructions"])
+                    self.assertEqual(data.get("sandbox_mode"), "read-only" if role["read_only"] else None)
+                else:
+                    self.assertIn(f"name = {json.dumps(role['name'])}", codex)
+                    self.assertEqual('sandbox_mode = "read-only"' in codex, role["read_only"])
+
+                opencode = setup.render_opencode(role)
+                meta = frontmatter(opencode)
+                self.assertEqual(meta["mode"], "subagent")
+                self.assertEqual(json.loads(meta["description"]), role["description"])
+                self.assertEqual("effect: deny" in opencode, role["read_only"])
+                self.assertTrue(opencode.rstrip().endswith(role["instructions"]))
+
+                antigravity = setup.render_antigravity(role)
+                meta = frontmatter(antigravity)
+                self.assertEqual((meta["name"], meta["subagent"], meta["mainAgent"]),
+                                 (role["name"], "true", "false"))
+                self.assertEqual(json.loads(meta["description"]), role["description"])
+                self.assertTrue(antigravity.rstrip().endswith(role["instructions"]))
+
+    def test_python_syntax_and_browser_template(self) -> None:
+        targets = [*sorted((SKILL_ROOT / "assets" / "design-flow").glob("*.py")), SETUP_SCRIPT, COLLECT_SCRIPT]
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            for idx, path in enumerate(targets):
+                py_compile.compile(str(path), cfile=str(Path(tmp) / f"mod_{idx}.pyc"), doraise=True)
+        mjs = SKILL_ROOT / "assets" / "templates" / "browser-check.example.mjs"
+        node = shutil.which("node")
+        if node:
+            check = subprocess.run([node, "--check", str(mjs)], capture_output=True, text=True, check=False)
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_setup_agents_for_each_harness(self) -> None:
+        expected = {
+            "codex": (".codex/agents", ".toml"),
+            "opencode": (".opencode/agents", ".md"),
+            "antigravity": (".agents/agents", ".md"),
+        }
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            project = Path(tmp) / "proj"
+            project.mkdir()
+
+            self.assertNotEqual(run_setup("--mode", "agents", "--target", str(project)).returncode, 0)
+            dry = run_setup("--mode", "agents", "--harness", "all", "--target", str(project), "--dry-run")
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertEqual(list(project.iterdir()), [])
+
+            first = run_setup("--mode", "agents", "--harness", "all", "--target", str(project))
+            self.assertEqual(first.returncode, 0, first.stderr)
+            for harness, (directory, suffix) in expected.items():
+                for role in EXPECTED_ROLES:
+                    path = project / directory / f"{role}{suffix}"
+                    self.assertEqual(path.read_text(encoding="utf-8"),
+                                     setup.RENDERERS[harness](setup.load_role(setup.ROLES_DIR / f"{role}.md")))
+            config_file = project / ".codex" / "config.toml"
+            self.assertTrue(config_file.is_file())
+            self.assertFalse((project / ".opencode" / "config.toml").exists())
+
+            custom_config = "# custom\n[agents]\nenabled = true\nmax_concurrent_threads_per_session = 4\n"
+            config_file.write_text(custom_config, encoding="utf-8")
+            custom_agent = project / ".opencode" / "agents" / "code_reviewer.md"
+            custom_agent.write_text("# custom\n", encoding="utf-8")
+
+            second = run_setup("--mode", "agents", "--harness", "codex", "--harness", "opencode",
+                               "--target", str(project))
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertEqual(config_file.read_text(encoding="utf-8"), custom_config)
+            self.assertEqual(custom_agent.read_text(encoding="utf-8"), "# custom\n")
+
+            forced = run_setup("--mode", "agents", "--harness", "opencode", "--target", str(project), "--force")
+            self.assertEqual(forced.returncode, 0, forced.stderr)
+            self.assertIn("mode: subagent", custom_agent.read_text(encoding="utf-8"))
+
+            home = Path(tmp) / "home"
+            home.mkdir()
+            env = {**os.environ, "HOME": str(home)}
+            self.assertNotEqual(run_setup("--mode", "agents", "--harness", "codex", "--scope", "global",
+                                          "--target", str(project), env=env).returncode, 0)
+            global_run = run_setup("--mode", "agents", "--harness", "all", "--scope", "global", env=env)
+            self.assertEqual(global_run.returncode, 0, global_run.stderr)
+            self.assertTrue((home / ".codex/agents/code_reviewer.toml").is_file())
+            self.assertTrue((home / ".codex/config.toml").is_file())
+            self.assertTrue((home / ".config/opencode/agents/code_reviewer.md").is_file())
+            self.assertTrue((home / ".gemini/config/agents/code_reviewer.md").is_file())
+
+    def test_setup_merge_config_and_update_gitignore(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            project = Path(tmp) / "merge-app"
+            (project / ".codex").mkdir(parents=True)
+            config_file = project / ".codex" / "config.toml"
+            config_file.write_text('model = "example"\n', encoding="utf-8")
+            gitignore = project / ".gitignore"
+            gitignore.write_text("node_modules/\n", encoding="utf-8")
+            args = ("--mode", "full", "--harness", "codex", "--target", str(project),
+                    "--merge-config", "--update-gitignore")
+
+            dry = run_setup(*args, "--dry-run")
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertEqual(config_file.read_text(encoding="utf-8"), 'model = "example"\n')
+            self.assertEqual(gitignore.read_text(encoding="utf-8"), "node_modules/\n")
+
+            apply = run_setup(*args)
+            self.assertEqual(apply.returncode, 0, apply.stderr)
+            merged_cfg = config_file.read_text(encoding="utf-8")
+            self.assertIn('model = "example"', merged_cfg)
+            self.assertIn("[agents]", merged_cfg)
+            merged_ignore = gitignore.read_text(encoding="utf-8")
+            for entry in ("node_modules/", ".design-flow/iterations/", ".design-flow/runs/", ".design-flow/run.lock"):
+                self.assertIn(entry, merged_ignore)
+
+            again = run_setup(*args)
+            self.assertEqual(again.returncode, 0, again.stderr)
+            self.assertEqual(config_file.read_text(encoding="utf-8"), merged_cfg)
+            self.assertEqual(gitignore.read_text(encoding="utf-8"), merged_ignore)
+
+    def test_setup_full_preserves_user_inputs(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            project = Path(tmp) / "app"
+            project.mkdir()
+
+            install = run_setup("--mode", "full", "--target", str(project))
+            self.assertEqual(install.returncode, 0, install.stderr)
+            flow_dir = project / ".design-flow"
+            for name in (
+                "iterate.py", "run.py", "source_snapshot.py", "iteration.md", "iteration.schema.json",
+                "brief.md", "references.json", "plan.md", "browser-check.example.mjs",
+            ):
+                self.assertTrue((flow_dir / name).is_file(), f"缺少 {name}")
+            for role in EXPECTED_ROLES:
+                self.assertEqual((flow_dir / "roles" / f"{role}.md").read_bytes(),
+                                 (setup.ROLES_DIR / f"{role}.md").read_bytes())
+            self.assertTrue((project / "DESIGN.md").is_file())
+            for directory in (".codex", ".opencode", ".agents"):
+                self.assertFalse((project / directory).exists(), f"未指定 --harness 时不应创建 {directory}")
+
+            user_inputs = {
+                flow_dir / "brief.md": "# My Custom Brief\n",
+                flow_dir / "references.json": '{"references": [{"id": "custom"}]}\n',
+                flow_dir / "plan.md": "# My Custom Plan\n",
+                project / "DESIGN.md": "# My Custom DESIGN\n",
+            }
+            for path, text in user_inputs.items():
+                path.write_text(text, encoding="utf-8")
+            (flow_dir / "iterate.py").write_text("# outdated\n", encoding="utf-8")
+
+            upgrade = run_setup("--mode", "full", "--harness", "antigravity", "--target", str(project), "--force")
+            self.assertEqual(upgrade.returncode, 0, upgrade.stderr)
+            for path, text in user_inputs.items():
+                self.assertEqual(path.read_text(encoding="utf-8"), text)
+            self.assertEqual((flow_dir / "iterate.py").read_bytes(),
+                             (SKILL_ROOT / "assets" / "design-flow" / "iterate.py").read_bytes())
+            self.assertTrue((project / ".agents/agents/qa_reviewer.md").is_file())
+            self.assertFalse(any(SKILL_ROOT.glob("scripts/__pycache__")))
+            self.assertFalse(any(SKILL_ROOT.glob("assets/**/__pycache__")))
+
+    @unittest.skipUnless(shutil.which("git"), "Git is required for collect_review_context tests")
+    def test_collect_review_context_readonly(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test User"], check=True)
+            tracked = repo / "app.ts"
+            tracked.write_text("export const v = 1;\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "app.ts"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+
+            tracked.write_text("export const v = 2;\n", encoding="utf-8")
+            (repo / "new-panel.tsx").write_text("export const Panel = () => null;\n", encoding="utf-8")
+            status = ["git", "-C", str(repo), "status", "-sb"]
+            before_status = subprocess.run(status, capture_output=True, text=True, check=True).stdout
+
+            out_file = Path(tmp) / "context.md"
+            proc = subprocess.run(
+                [sys.executable, str(COLLECT_SCRIPT), "--project", str(repo), "--output", str(out_file)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            text = out_file.read_text(encoding="utf-8")
+            self.assertIn("app.ts", text)
+            self.assertIn("new-panel.tsx", text)
+            self.assertEqual(before_status, subprocess.run(status, capture_output=True, text=True, check=True).stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

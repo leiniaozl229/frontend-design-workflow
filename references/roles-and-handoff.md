@@ -6,31 +6,36 @@
 
 | 角色名 | 核心职责 | 业务源码写权 | 允许写入目录 | 适用场景 |
 | --- | --- | --- | --- | --- |
-| `design_architect` | 交互与视觉架构、核心页面方案、状态与响应式规范、可观察验收条目 | **只读（`sandbox_mode = "read-only"`）** | 仅返回方案，由主控写入设计目录 | `design`、`iterate`（首轮）、`plan`（可选） |
+| `design_architect` | 交互与视觉架构、核心页面方案、状态与响应式规范、可观察验收条目 | **只读（`read_only: true`）** | 仅返回方案，由主控写入设计目录 | `design`、`iterate`（首轮）、`plan`（可选） |
 | `frontend_builder` | 依据冻结契约与缺陷清单实现页面、交互、构建自检与修复 | **唯一写入者** | 任务允许的业务源码路径 + 本轮证据目录 | `iterate` |
 | `visual_reviewer` | 真实浏览器多视口截图、视觉一致性对照、响应式布局与视觉建议 | **只读（职责约束）** | 分配的视觉证据目录（如 `evidence/visual/`） | `review(visual/all)`、`iterate` |
 | `qa_reviewer` | 构建/类型/测试执行、核心路径交互验收、键盘焦点与基础可访问性 | **只读（职责约束）** | 分配的 QA 证据目录（如 `evidence/qa/`） | `review(qa/all)`、`iterate` |
-| `code_reviewer` | 静态代码与 Git diff 审核（状态副作用、复用、样式、性能安全、回归面） | **只读（`sandbox_mode = "read-only"`）** | 仅返回审核报告，由主控写入 `evidence/code/` | `review(code/all)` |
+| `code_reviewer` | 静态代码与 Git diff 审核（状态副作用、复用、样式、性能安全、回归面） | **只读（`read_only: true`）** | 仅返回审核报告，由主控写入 `evidence/code/` | `review(code/all)` |
 
-> 职责边界与单一事实源：`design_architect` 与 `code_reviewer` 已在 `.toml` 中配置 `sandbox_mode = "read-only"`；`visual_reviewer` 与 `qa_reviewer` 需保存截图和日志，其不改源码仍属流程约束。`references/roles/*.md` 由 `scripts/setup_workflow.py` 直接从 `.codex/agents/*.toml` 自动生成，保持单一事实源同步。
+> 职责边界与单一事实源：`references/roles/<角色>.md` 是角色的唯一定义，frontmatter 中 `read_only: true` 的角色在装配时转换为各 harness 的只读限制——Codex 为 `sandbox_mode = "read-only"`，OpenCode 为禁止 `edit` 的权限规则；Antigravity 角色文件不限制工具，只读边界由规程约束。`visual_reviewer` 与 `qa_reviewer` 需保存截图和日志，其不改源码属于流程约束。
 
 ---
 
-## 双模式调度规则（关键）
+## 调度规则（关键）
 
-### A. 轻量场景（`plan` / `design` / `review`）——零配置可用
-1. **优先调用原生自定义角色**：如果当前运行环境的 `.codex/agents/` 或 `~/.codex/agents/` 已加载对应的自定义角色（如 `design_architect`、`visual_reviewer`、`qa_reviewer`、`code_reviewer`），直接按角色名委派。
-2. **未安装 `.toml` 时自动降级**：如果目标仓库或当前工具尚未配置这些自定义角色，**不要因此阻塞或要求先跑安装脚本**——直接拉起通用子智能体，并在任务提示词开头完整附带本 Skill 内对应角色的规程文件：
+### A. 角色委派方式（所有场景通用）
+1. **优先调用原生角色**：当前 harness 已加载同名自定义角色（例如通过 `scripts/setup_workflow.py --mode agents` 安装到 Codex、OpenCode 或 Antigravity）时，直接按角色名委派。
+2. **未安装时使用通用子智能体**：**不要因此阻塞或要求先跑安装脚本**——直接拉起当前 harness 的通用子智能体，并在任务提示词开头完整附带对应角色规程（`iterate` 场景使用业务仓库内 `.design-flow/roles/<角色>.md`，其他场景使用本 Skill 内的文件）：
    - [design_architect 规程](roles/design_architect.md)
+   - [frontend_builder 规程](roles/frontend_builder.md)
    - [visual_reviewer 规程](roles/visual_reviewer.md)
    - [qa_reviewer 规程](roles/qa_reviewer.md)
    - [code_reviewer 规程](roles/code_reviewer.md)
-3. **无任何子智能体工具时**：如实告知用户当前会话不支持子智能体并行/隔离，并征得确认或说明后由主控严格按对应角色规程与只读边界分步执行，**严禁编造 `thread_id`**。
+3. **子智能体标识**：记录工具实际返回的线程、会话或对话 ID（结果 JSON 中统一填入 `thread_id` 字段），**严禁编造**。
 
-### B. 完整迭代场景（`iterate`）——严格校验
-- `.design-flow/iterate.py` 要求真实调用原生子智能体并保存工具返回的真实 `thread_id`（首轮需 `design_architect`、`frontend_builder`、`visual_reviewer`、`qa_reviewer` 四角色；后续轮次需 `frontend_builder`、`visual_reviewer`、`qa_reviewer`）。
-- 最多同时保持 **3 个**活动子智能体线程（典型只在审查阶段并行 `visual_reviewer` 与 `qa_reviewer`），前序角色完成后及时释放或按轮复用。
-- 若环境不支持原生子智能体或无法加载目标仓库 `.codex/agents/*.toml`，**必须返回 `blocked`**（或先引导运行 `scripts/setup_workflow.py --mode agents` 补齐配置）。
+### B. 轻量场景（`plan` / `design` / `review`）
+- 当前环境完全没有子智能体工具时，如实告知用户无法隔离角色，征得确认或说明后由主控严格按对应角色规程与只读边界分步执行。
+
+### C. 完整迭代场景（`iterate`）——严格校验
+- `.design-flow/iterate.py` 要求真实委派子智能体并保存真实标识（首轮需 `design_architect`、`frontend_builder`、`visual_reviewer`、`qa_reviewer` 四角色；后续轮次需 `frontend_builder`、`visual_reviewer`、`qa_reviewer`）。原生角色与「通用子智能体 + 角色规程」均可。
+- 最多同时保持 **3 个**活动子智能体（典型只在审查阶段并行 `visual_reviewer` 与 `qa_reviewer`），前序角色完成后及时释放或按轮复用。
+- 当前环境完全没有子智能体能力时**必须返回 `blocked`**，不得由主控扮演多个角色。
+- `--executor cli` 由 Codex CLI 按角色名启动子智能体，需要先用 `setup_workflow.py --harness codex` 安装原生角色。
 
 ---
 

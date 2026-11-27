@@ -10,7 +10,7 @@ description: >-
 
 # 前端设计工作流（Frontend Design Workflow）
 
-本 Skill 将前端 UI/UX 工程拆分为四个独立场景，**轻量场景不写业务源码、不启动 `iterate.py` 循环、也不强制提前安装 `.codex/agents/*.toml`**。接到请求后，先匹配下表场景，再只读取对应的一份场景规程。
+本 Skill 将前端 UI/UX 工程拆分为四个独立场景，**轻量场景不写业务源码、不启动 `iterate.py` 循环、也不需要预先安装原生角色文件**。本 Skill 不绑定特定智能体工具（harness），在 Codex、OpenCode、Antigravity 等支持子智能体的环境中通用。接到请求后，先匹配下表场景，再只读取对应的一份场景规程。
 
 ## 场景路由表
 
@@ -31,7 +31,7 @@ description: >-
 
 先确认当前处于哪种仓库形态：
 
-- **工作台模式**（如当前模板工作台下存在 `projects/<项目名>/` 与 `.design-flow/projects/<项目名>/`）：
+- **工作台模式**（当前目录下存在 `projects/<项目名>/` 与 `.design-flow/projects/<项目名>/`）：
   - **业务项目根目录**：`projects/<项目名>/`（读取业务 `AGENTS.md`、`DESIGN.md`、源码，执行构建和开发服务）。
   - **证据与设计产物根目录**：`.design-flow/projects/<项目名>/`。
 - **单仓库模式**（直接在已接入或待接入的业务仓库内执行）：
@@ -54,14 +54,20 @@ description: >-
 
 ## 新项目装配（可选）
 
-如果需要在尚未接入本模板的独立业务仓库中安装 `.codex/agents/*.toml` 自定义子智能体，或部署完整 `.design-flow/` 迭代脚本，可使用内置装配脚本（先加 `--dry-run` 预览）：
+5 个角色的唯一定义是 [references/roles/](references/roles/) 下的 Markdown（frontmatter + 执行指令）。不安装任何文件也能使用：委派时启动通用子智能体并注入对应角色规程即可（见 [roles-and-handoff.md](references/roles-and-handoff.md)）。需要原生角色或在业务仓库部署 `.design-flow/` 迭代控制器时，使用内置装配脚本（先加 `--dry-run` 预览）：
+
+| `--harness` | 项目内角色文件 | `--scope global` 位置 |
+| --- | --- | --- |
+| `codex` | `.codex/agents/<角色>.toml`，并合并 `.codex/config.toml` 的 `[agents]` | `~/.codex/agents/` |
+| `opencode` | `.opencode/agents/<角色>.md` | `~/.config/opencode/agents/` |
+| `antigravity` | `.agents/agents/<角色>.md` | `~/.gemini/config/agents/` |
 
 ```bash
-# 仅安装 5 个自定义角色到目标项目（--scope global 可装到 ~/.codex；--merge-config 安全追加 [agents]）
-python3 scripts/setup_workflow.py --mode agents --scope project --target /path/to/repo --merge-config --dry-run
+# 仅安装 5 个原生角色（--harness 可重复或用 all；--merge-config 为 Codex 安全追加 [agents]）
+python3 scripts/setup_workflow.py --mode agents --harness opencode --target /path/to/repo --dry-run
 
-# 完整装配 .design-flow/ 控制器、模板、角色、DESIGN.md 与 .gitignore（不覆盖已有 brief/references/plan）
-python3 scripts/setup_workflow.py --mode full --target /path/to/repo --merge-config --update-gitignore --dry-run
+# 完整装配 .design-flow/ 控制器、角色规程、模板、DESIGN.md 与 .gitignore（不覆盖已有 brief/references/plan；--harness 可省略）
+python3 scripts/setup_workflow.py --mode full --harness codex --target /path/to/repo --merge-config --update-gitignore --dry-run
 ```
 
-> 注意：`.design-flow/iterate.py` 需要 Python 3.11+；轻量场景（`plan` / `design` / `review`）及 `setup_workflow.py` 在 Python 3.9+ 下即可直接运行。
+> 所有脚本及 `iterate.py` 默认的对话执行支持 Python 3.9+；仅 `iterate.py --executor cli`（Codex CLI 无人值守执行）需要 Python 3.11+。

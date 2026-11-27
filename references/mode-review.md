@@ -12,7 +12,7 @@
 | **`qa`** | 单独构建、交互路径与可访问性 QA | `qa_reviewer` | 构建/测试命令、核心用户路径、验收条件 | 命令行环境（交互与键盘检查需浏览器） |
 | **`all`** | 全方位联合验收体检 | 组合上述角色 | 上述全部适用输入 | 浏览器工具（若共享 tab 须串行） |
 
-> 角色调用遵循 [角色协作与调度规程](roles-and-handoff.md)：有对应原生自定义角色时优先使用；未安装 `.codex/agents/*.toml` 时拉起通用子智能体并注入 `references/roles/<角色>.md`。
+> 角色调用遵循 [角色协作与调度规程](roles-and-handoff.md)：当前 harness 已安装对应原生角色时优先使用；未安装时拉起通用子智能体并注入 `references/roles/<角色>.md`。
 
 ## 执行步骤
 
@@ -37,7 +37,7 @@
    python3 scripts/collect_review_context.py --project <业务根目录> --output <证据根目录>/reviews/<主题>/evidence/code/context.md
    # 如需按分支对比，加 --base main；限定目录加 --paths src/pages/foo
    ```
-2. 向 `code_reviewer`（对应规程：[code_reviewer 规程](roles/code_reviewer.md)，`sandbox_mode = "read-only"`）传入：上述 `context.md`、业务 `AGENTS.md`、需求或设计契约（如有）与目标文件列表。
+2. 向 `code_reviewer`（对应规程：[code_reviewer 规程](roles/code_reviewer.md)，只读角色）传入：上述 `context.md`、业务 `AGENTS.md`、需求或设计契约（如有）与目标文件列表。
 - 围绕**正确性与状态/副作用、组件结构与复用、样式与设计系统一致性、性能与安全、回归面与测试风险**五维度逐项审查。
 - 每条问题必须提供 `文件:行号` 与真实代码/diff 片段依据，按 `blocker` / `major` / `minor` / `suggestion` 分级；由 `code_reviewer` 返回完整结构化报告，主控落盘至 `reviews/<主题>/evidence/code/report.md`。
 

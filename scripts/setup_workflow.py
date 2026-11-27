@@ -1,56 +1,30 @@
 #!/usr/bin/env python3
-"""Package sync and project installer for frontend-design-workflow skill."""
+"""Project installer for the frontend-design-workflow skill across agent harnesses."""
 
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import re
 import shutil
 import sys
 
-try:
-    import tomllib  # type: ignore[import-not-found]
-except ModuleNotFoundError:
-    tomllib = None
-
-# Avoid creating __pycache__ inside the skill or template repository.
+# Avoid creating __pycache__ inside the skill directory.
 sys.dont_write_bytecode = True
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
+ROLES_DIR = SKILL_ROOT / "references" / "roles"
+CODEX_CONFIG_SNIPPET = SKILL_ROOT / "assets" / "codex" / "config.snippet.toml"
 
-# Mapping of (repo-relative path, skill-relative path).
-SYNC_PAIRS: tuple[tuple[str, str], ...] = (
-    (".codex/config.toml", "assets/codex-agents/config.snippet.toml"),
-    (".codex/agents/design_architect.toml", "assets/codex-agents/design_architect.toml"),
-    (".codex/agents/frontend_builder.toml", "assets/codex-agents/frontend_builder.toml"),
-    (".codex/agents/visual_reviewer.toml", "assets/codex-agents/visual_reviewer.toml"),
-    (".codex/agents/qa_reviewer.toml", "assets/codex-agents/qa_reviewer.toml"),
-    (".codex/agents/code_reviewer.toml", "assets/codex-agents/code_reviewer.toml"),
-    (".design-flow/iterate.py", "assets/design-flow/iterate.py"),
-    (".design-flow/run.py", "assets/design-flow/run.py"),
-    (".design-flow/source_snapshot.py", "assets/design-flow/source_snapshot.py"),
-    (".design-flow/iteration.md", "assets/design-flow/iteration.md"),
-    (".design-flow/iteration.schema.json", "assets/design-flow/iteration.schema.json"),
-    (".design-flow/orchestrator.md", "assets/design-flow/orchestrator.md"),
-    (".design-flow/result.schema.json", "assets/design-flow/result.schema.json"),
-    (".design-flow/plan.md", "assets/templates/plan.md"),
-    (".design-flow/brief.md", "assets/templates/brief.md"),
-    (".design-flow/references.example.json", "assets/templates/references.example.json"),
-    (".design-flow/references.json", "assets/templates/references.json"),
-    (".design-flow/browser-check.example.mjs", "assets/templates/browser-check.example.mjs"),
-    ("DESIGN.md", "references/visual-principles.md"),
-)
+ROLE_NAMES = ("design_architect", "frontend_builder", "visual_reviewer", "qa_reviewer", "code_reviewer")
 
-ROLE_META: dict[str, tuple[str, str]] = {
-    "design_architect": ("UI/UX 设计架构师", "`design`、`iterate`（首轮）、`plan`（可选辅助）"),
-    "frontend_builder": ("前端实现者", "`iterate`（唯一业务源码写入者）"),
-    "visual_reviewer": ("视觉与响应式审查者", "`review(visual/all)`、`iterate`"),
-    "qa_reviewer": ("构建、交互与可访问性审查者", "`review(qa/all)`、`iterate`"),
-    "code_reviewer": ("前端静态代码与 Diff 审核者", "`review(code/all)`"),
+# harness -> (agents directory relative to project root, agents directory relative to home, file suffix)
+HARNESSES: dict[str, tuple[str, str, str]] = {
+    "codex": (".codex/agents", ".codex/agents", ".toml"),
+    "opencode": (".opencode/agents", ".config/opencode/agents", ".md"),
+    "antigravity": (".agents/agents", ".gemini/config/agents", ".md"),
 }
-
-AGENT_TOML_NAMES = tuple(f"{role}.toml" for role in ROLE_META)
 
 FLOW_RUNTIME_FILES = (
     "iterate.py",
@@ -79,43 +53,81 @@ REQUIRED_GITIGNORE_ENTRIES = (
 )
 
 
-def parse_agent_toml(path: Path) -> dict[str, str]:
-    """Parse a Codex agent TOML file using tomllib (3.11+) or an exact stdlib fallback."""
-    raw = path.read_text(encoding="utf-8")
-    if tomllib is not None:
-        data = tomllib.loads(raw)
-        return {k: str(v) for k, v in data.items() if isinstance(v, str)}
+def load_role(path: Path) -> dict:
+    """Read a neutral role file: flat YAML frontmatter (name, description, read_only) plus Markdown instructions."""
+    text = path.read_text(encoding="utf-8")
+    match = re.match(r"---\n(.*?)\n---\n(.*)\Z", text, re.S)
+    if not match:
+        raise ValueError(f"角色文件缺少 YAML frontmatter：{path}")
+    meta: dict[str, str] = {}
+    for line in match.group(1).splitlines():
+        key, sep, value = line.partition(":")
+        if not sep or not key.strip():
+            raise ValueError(f"角色文件 frontmatter 只支持 key: value 单行字段：{path}")
+        meta[key.strip()] = value.strip()
+    missing = {"name", "description", "read_only"} - set(meta)
+    if missing:
+        raise ValueError(f"角色文件缺少字段 {', '.join(sorted(missing))}：{path}")
+    if meta["name"] != path.stem:
+        raise ValueError(f"角色 name 必须与文件名一致：{path}")
+    if meta["read_only"] not in ("true", "false"):
+        raise ValueError(f"角色 read_only 只能为 true 或 false：{path}")
+    instructions = match.group(2).strip()
+    if not meta["description"] or not instructions:
+        raise ValueError(f"角色 description 与执行指令不能为空：{path}")
+    return {
+        "name": meta["name"],
+        "description": meta["description"],
+        "read_only": meta["read_only"] == "true",
+        "instructions": instructions,
+    }
 
-    result: dict[str, str] = {}
-    for key in ("name", "description", "sandbox_mode"):
-        match = re.search(rf'(?m)^{key}\s*=\s*"((?:[^"\\]|\\.)*)"\s*$', raw)
-        if match:
-            result[key] = bytes(match.group(1), "utf-8").decode("unicode_escape")
 
-    multi = re.search(r"(?ms)^developer_instructions\s*=\s*'''\r?\n?(.*?)'''\s*$", raw)
-    if not multi:
-        raise ValueError(f"无法解析 {path} 中的 developer_instructions（需要 '''...''' 字面量）。")
-    result["developer_instructions"] = multi.group(1)
-    return result
+def load_roles() -> list[dict]:
+    return [load_role(ROLES_DIR / f"{name}.md") for name in ROLE_NAMES]
 
 
-def render_role_markdown(role: str, toml_path: Path) -> str:
-    """Deterministically generate references/roles/<role>.md from .codex/agents/<role>.toml."""
-    data = parse_agent_toml(toml_path)
-    title, scenarios = ROLE_META[role]
-    sandbox = data.get("sandbox_mode")
-    sandbox_line = f"- **沙箱模式**：`{sandbox}`\n" if sandbox else ""
-    instructions = data["developer_instructions"].strip()
+def _quoted(value: str) -> str:
+    # JSON strings are valid TOML basic strings and YAML double-quoted scalars.
+    return json.dumps(value, ensure_ascii=False)
+
+
+def render_codex(role: dict) -> str:
+    if "'''" in role["instructions"]:
+        raise ValueError(f"角色 {role['name']} 的执行指令不能包含 '''。")
+    sandbox = 'sandbox_mode = "read-only"\n' if role["read_only"] else ""
     return (
-        f"<!-- AUTO-GENERATED from .codex/agents/{role}.toml by setup_workflow.py; do not edit manually. -->\n\n"
-        f"# 角色规程：{role}（{title}）\n\n"
-        f"- **角色定位**：{data['description']}\n"
-        f"- **适用场景**：{scenarios}\n"
-        f"{sandbox_line}"
-        f"- **对应自定义代理**：`.codex/agents/{role}.toml`\n\n"
-        f"## 执行指令（与 `.codex/agents/{role}.toml` 保持单一事实源同步）\n\n"
-        f"{instructions}\n"
+        f"name = {_quoted(role['name'])}\n"
+        f"description = {_quoted(role['description'])}\n"
+        f"{sandbox}"
+        f"developer_instructions = '''\n{role['instructions']}\n'''\n"
     )
+
+
+def render_opencode(role: dict) -> str:
+    lines = ["---", f"description: {_quoted(role['description'])}", "mode: subagent"]
+    if role["read_only"]:
+        lines += ["permissions:", "  - action: edit", '    resource: "*"', "    effect: deny"]
+    return "\n".join(lines) + "\n---\n\n" + role["instructions"] + "\n"
+
+
+def render_antigravity(role: dict) -> str:
+    lines = [
+        "---",
+        f"name: {role['name']}",
+        f"description: {_quoted(role['description'])}",
+        "subagent: true",
+        "mainAgent: false",
+    ]
+    return "\n".join(lines) + "\n---\n\n" + role["instructions"] + "\n"
+
+
+RENDERERS = {"codex": render_codex, "opencode": render_opencode, "antigravity": render_antigravity}
+
+
+def agents_dir(harness: str, *, scope: str, target: Path) -> Path:
+    project_rel, home_rel, _ = HARNESSES[harness]
+    return Path.home() / home_rel if scope == "global" else target / project_rel
 
 
 def _copy_file(src: Path, dst: Path, *, overwrite: bool, dry_run: bool, label: str) -> str:
@@ -135,8 +147,11 @@ def _copy_file(src: Path, dst: Path, *, overwrite: bool, dry_run: bool, label: s
     return "written"
 
 
-def _write_text(dst: Path, content: str, *, dry_run: bool, label: str) -> str:
+def _write_text(dst: Path, content: str, *, overwrite: bool, dry_run: bool, label: str) -> str:
     existed = dst.exists()
+    if existed and not overwrite:
+        print(f"[保留] {label}：{dst}（已存在，未覆盖）")
+        return "skipped"
     action = "覆盖" if existed else "写入"
     if dry_run:
         print(f"[预览-{action}] {label}：{dst}")
@@ -149,26 +164,26 @@ def _write_text(dst: Path, content: str, *, dry_run: bool, label: str) -> str:
 
 def _merge_config_toml(config_src: Path, config_dst: Path, *, merge_config: bool, dry_run: bool) -> None:
     if not config_dst.exists():
-        _copy_file(config_src, config_dst, overwrite=False, dry_run=dry_run, label="配置")
+        _copy_file(config_src, config_dst, overwrite=False, dry_run=dry_run, label="Codex 配置")
         return
 
     existing = config_dst.read_text(encoding="utf-8")
     if re.search(r"(?m)^\s*\[agents\]\s*(?:#.*)?$", existing):
-        print(f"[保留] 配置：{config_dst}（已包含 [agents] 配置段，未修改）")
+        print(f"[保留] Codex 配置：{config_dst}（已包含 [agents] 配置段，未修改）")
         return
 
     if not merge_config:
-        print(f"[保留] 配置：{config_dst}（已存在且缺少 [agents]；可加 --merge-config 安全追加，或手动合并）")
+        print(f"[保留] Codex 配置：{config_dst}（已存在且缺少 [agents]；可加 --merge-config 安全追加，或手动合并）")
         return
 
     snippet = config_src.read_text(encoding="utf-8").strip()
     sep = "\n\n" if existing.strip() else ""
     merged = existing.rstrip() + sep + snippet + "\n"
     if dry_run:
-        print(f"[预览-追加] 配置：{config_dst}（将追加 [agents] 配置段）")
+        print(f"[预览-追加] Codex 配置：{config_dst}（将追加 [agents] 配置段）")
         return
     config_dst.write_text(merged, encoding="utf-8")
-    print(f"[追加] 配置：{config_dst}（已安全追加 [agents] 配置段）")
+    print(f"[追加] Codex 配置：{config_dst}（已安全追加 [agents] 配置段）")
 
 
 def _update_gitignore(target: Path, *, update_gitignore: bool, dry_run: bool) -> None:
@@ -178,7 +193,7 @@ def _update_gitignore(target: Path, *, update_gitignore: bool, dry_run: bool) ->
     missing = [entry for entry in REQUIRED_GITIGNORE_ENTRIES if entry not in existing_lines]
 
     if not missing:
-        print(f"[一致] .gitignore：已包含工作流运行产物忽略规则。")
+        print("[一致] .gitignore：已包含工作流运行产物忽略规则。")
         return
 
     if not update_gitignore:
@@ -195,34 +210,37 @@ def _update_gitignore(target: Path, *, update_gitignore: bool, dry_run: bool) ->
     print(f"[追加] .gitignore：{gitignore}（已追加 {', '.join(missing)}）")
 
 
-def install_agents(codex_base: Path, *, force: bool, dry_run: bool, merge_config: bool) -> None:
-    agents_src_dir = SKILL_ROOT / "assets" / "codex-agents"
-    agents_dst_dir = codex_base / "agents"
-    for filename in AGENT_TOML_NAMES:
-        _copy_file(
-            agents_src_dir / filename,
-            agents_dst_dir / filename,
-            overwrite=force,
-            dry_run=dry_run,
-            label="子智能体",
-        )
-    _merge_config_toml(
-        agents_src_dir / "config.snippet.toml",
-        codex_base / "config.toml",
-        merge_config=merge_config,
-        dry_run=dry_run,
-    )
+def install_agents(harnesses: list[str], *, scope: str, target: Path, force: bool, dry_run: bool,
+                   merge_config: bool) -> None:
+    roles = load_roles()
+    for harness in harnesses:
+        directory = agents_dir(harness, scope=scope, target=target)
+        suffix = HARNESSES[harness][2]
+        for role in roles:
+            _write_text(
+                directory / f"{role['name']}{suffix}",
+                RENDERERS[harness](role),
+                overwrite=force,
+                dry_run=dry_run,
+                label=f"{harness} 角色",
+            )
+        if harness == "codex":
+            _merge_config_toml(CODEX_CONFIG_SNIPPET, directory.parent / "config.toml",
+                               merge_config=merge_config, dry_run=dry_run)
 
 
 def install_full(
     target: Path,
+    harnesses: list[str],
     *,
     force: bool,
     dry_run: bool,
     merge_config: bool,
     update_gitignore: bool,
 ) -> None:
-    install_agents(target / ".codex", force=force, dry_run=dry_run, merge_config=merge_config)
+    if harnesses:
+        install_agents(harnesses, scope="project", target=target, force=force, dry_run=dry_run,
+                       merge_config=merge_config)
 
     flow_src_dir = SKILL_ROOT / "assets" / "design-flow"
     flow_dst_dir = target / ".design-flow"
@@ -233,6 +251,17 @@ def install_full(
             overwrite=force,
             dry_run=dry_run,
             label="工作流核心",
+        )
+
+    # Controller prompts point general-purpose subagents at these role specs.
+    load_roles()
+    for name in ROLE_NAMES:
+        _copy_file(
+            ROLES_DIR / f"{name}.md",
+            flow_dst_dir / "roles" / f"{name}.md",
+            overwrite=force,
+            dry_run=dry_run,
+            label="角色规程",
         )
 
     tpl_src_dir = SKILL_ROOT / "assets" / "templates"
@@ -257,112 +286,41 @@ def install_full(
     _update_gitignore(target, update_gitignore=update_gitignore, dry_run=dry_run)
 
 
-def sync_from_repo(repo_root: Path, *, dry_run: bool) -> int:
-    missing = [repo_rel for repo_rel, _ in SYNC_PAIRS if not (repo_root / repo_rel).is_file()]
-    if missing:
-        for item in missing:
-            print(f"[错误] 仓库缺少待同步文件：{repo_root / item}", file=sys.stderr)
-        return 1
-    for repo_rel, skill_rel in SYNC_PAIRS:
-        src = repo_root / repo_rel
-        dst = SKILL_ROOT / skill_rel
-        if dst.is_file() and src.read_bytes() == dst.read_bytes():
-            print(f"[一致] {skill_rel}")
-            continue
-        _copy_file(src, dst, overwrite=True, dry_run=dry_run, label="同步")
-
-    for role in ROLE_META:
-        toml_path = repo_root / ".codex" / "agents" / f"{role}.toml"
-        rendered = render_role_markdown(role, toml_path)
-        role_md = SKILL_ROOT / "references" / "roles" / f"{role}.md"
-        if role_md.is_file() and role_md.read_text(encoding="utf-8") == rendered:
-            print(f"[一致] references/roles/{role}.md")
-            continue
-        _write_text(role_md, rendered, dry_run=dry_run, label="生成角色规程")
-    return 0
-
-
-def check_sync(repo_root: Path) -> int:
-    mismatches: list[str] = []
-    for repo_rel, skill_rel in SYNC_PAIRS:
-        src = repo_root / repo_rel
-        dst = SKILL_ROOT / skill_rel
-        if not src.is_file():
-            mismatches.append(f"仓库缺失：{repo_rel}")
-            continue
-        if not dst.is_file():
-            mismatches.append(f"Skill 资产缺失：{skill_rel}")
-            continue
-        if src.read_bytes() != dst.read_bytes():
-            mismatches.append(f"内容不一致：{repo_rel} != {skill_rel}")
-
-    for role in ROLE_META:
-        toml_path = repo_root / ".codex" / "agents" / f"{role}.toml"
-        role_md = SKILL_ROOT / "references" / "roles" / f"{role}.md"
-        if not toml_path.is_file():
-            mismatches.append(f"仓库缺失角色定义：.codex/agents/{role}.toml")
-            continue
-        if not role_md.is_file():
-            mismatches.append(f"Skill 缺失角色规程：references/roles/{role}.md")
-            continue
-        expected = render_role_markdown(role, toml_path)
-        if role_md.read_text(encoding="utf-8") != expected:
-            mismatches.append(f"角色规程与 TOML 不同步：references/roles/{role}.md != .codex/agents/{role}.toml")
-
-    if mismatches:
-        for msg in mismatches:
-            print(f"[不同步] {msg}", file=sys.stderr)
-        return 1
-    total = len(SYNC_PAIRS) + len(ROLE_META)
-    print(f"全部 {total} 项资产与角色规程与仓库完全同步。")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="安装或同步 frontend-design-workflow Skill 资产。")
-    parser.add_argument("--mode", choices=("agents", "full"), help="安装模式：agents（仅角色配置）或 full（完整工作流）")
+    parser = argparse.ArgumentParser(description="把 frontend-design-workflow 的角色与迭代控制器装配到项目中。")
+    parser.add_argument("--mode", choices=("agents", "full"), required=True,
+                        help="agents（仅安装原生角色）或 full（角色 + .design-flow 控制器、模板与 DESIGN.md）")
+    parser.add_argument("--harness", action="append", choices=(*HARNESSES, "all"), default=[],
+                        help="生成哪个 harness 的原生子智能体文件，可重复传入；all 表示全部。full 模式可省略")
     parser.add_argument("--scope", choices=("project", "global"), default="project",
-                        help="agents 安装范围：project（<target>/.codex）或 global（~/.codex 或指定 --target）")
-    parser.add_argument("--target", help="目标项目根目录（global 模式下可用于覆盖默认 ~/.codex 目录）")
+                        help="agents 安装范围：project（<target> 下）或 global（各 harness 的用户目录）")
+    parser.add_argument("--target", help="目标项目根目录（默认当前目录；global 范围不使用）")
     parser.add_argument("--force", action="store_true",
-                        help="覆盖已有的代理和工作流脚本（始终保留 brief.md/references.json/plan.md/DESIGN.md/config.toml）")
+                        help="覆盖已有的角色和工作流脚本（始终保留 brief.md/references.json/plan.md/DESIGN.md/config.toml）")
     parser.add_argument("--merge-config", action="store_true",
-                        help="已有 config.toml 且不含 [agents] 时安全追加 [agents] 配置段")
+                        help="Codex：已有 config.toml 且不含 [agents] 时安全追加 [agents] 配置段")
     parser.add_argument("--update-gitignore", action="store_true",
                         help="在 full 模式下幂等追加 .design-flow 运行产物到目标 .gitignore")
     parser.add_argument("--dry-run", action="store_true", help="仅预览将要写入或保留的文件，不实际修改")
-    parser.add_argument("--sync-from-repo", metavar="REPO_ROOT", help="从模板仓库根目录同步更新 Skill 内置资产与角色规程")
-    parser.add_argument("--check-sync", metavar="REPO_ROOT", help="校验 Skill 内置资产与角色规程是否与模板仓库一致")
     args = parser.parse_args(argv)
 
-    actions = sum(bool(x) for x in (args.mode, args.sync_from_repo, args.check_sync))
-    if actions != 1:
-        parser.error("请从 --mode、--sync-from-repo、--check-sync 中精确选择一项操作。")
+    harnesses = list(HARNESSES) if "all" in args.harness else list(dict.fromkeys(args.harness))
+    if args.mode == "agents" and not harnesses:
+        parser.error("--mode agents 需要至少一个 --harness（codex、opencode、antigravity 或 all）。")
+    if args.scope == "global" and (args.mode != "agents" or args.target):
+        parser.error("--scope global 仅用于 --mode agents，且不接受 --target。")
 
-    if args.sync_from_repo:
-        return sync_from_repo(Path(args.sync_from_repo).resolve(), dry_run=args.dry_run)
-    if args.check_sync:
-        return check_sync(Path(args.check_sync).resolve())
-
-    if args.mode == "agents":
-        if args.scope == "global":
-            codex_base = Path(args.target).resolve() if args.target else (Path.home() / ".codex")
+    target = Path(args.target or ".").resolve()
+    try:
+        if args.mode == "agents":
+            install_agents(harnesses, scope=args.scope, target=target, force=args.force,
+                           dry_run=args.dry_run, merge_config=args.merge_config)
         else:
-            project_root = Path(args.target or ".").resolve()
-            codex_base = project_root / ".codex"
-        install_agents(codex_base, force=args.force, dry_run=args.dry_run, merge_config=args.merge_config)
-        return 0
-
-    if args.scope != "project":
-        parser.error("--mode full 仅支持 --scope project。")
-    target_root = Path(args.target or ".").resolve()
-    install_full(
-        target_root,
-        force=args.force,
-        dry_run=args.dry_run,
-        merge_config=args.merge_config,
-        update_gitignore=args.update_gitignore,
-    )
+            install_full(target, harnesses, force=args.force, dry_run=args.dry_run,
+                         merge_config=args.merge_config, update_gitignore=args.update_gitignore)
+    except (OSError, ValueError) as error:
+        print(f"装配失败：{error}", file=sys.stderr)
+        return 1
     return 0
 
 

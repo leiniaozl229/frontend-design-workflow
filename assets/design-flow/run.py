@@ -20,7 +20,8 @@ import uuid
 try:
     import tomllib
 except ModuleNotFoundError:
-    raise SystemExit("需要 Python 3.11 或更高版本（使用标准库 tomllib）。")
+    # Only the Codex CLI path reads TOML; conversation-driven iterations run on Python 3.9+.
+    tomllib = None
 
 
 ROLES = {"design_architect", "frontend_builder", "visual_reviewer", "qa_reviewer"}
@@ -133,7 +134,7 @@ def project_lock(path: Path):
             os.close(fd)
 
 
-def load_brief_and_agents(project: Path, brief_arg: str) -> Path:
+def load_brief(project: Path, brief_arg: str) -> Path:
     if not project.is_dir():
         raise WorkflowError(f"项目目录不存在：{project}")
     flow = (project / ".design-flow").resolve()
@@ -143,6 +144,13 @@ def load_brief_and_agents(project: Path, brief_arg: str) -> Path:
     brief = (brief if brief.is_absolute() else project / brief).resolve()
     if not brief.is_file() or brief.stat().st_size == 0:
         raise WorkflowError(f"需求文件不存在或为空：{brief}")
+    return brief
+
+
+def check_codex_agents(project: Path) -> None:
+    """The Codex CLI launches roles by name, so they must be installed in the project."""
+    if tomllib is None:
+        raise WorkflowError("Codex CLI 执行需要 Python 3.11 或更高版本（读取 .codex 配置使用标准库 tomllib）。")
     config_file = project / ".codex/config.toml"
     with config_file.open("rb") as handle:
         config = tomllib.load(handle)
@@ -163,11 +171,11 @@ def load_brief_and_agents(project: Path, brief_arg: str) -> Path:
         names.add(agent["name"])
     if not ROLES <= names:
         raise WorkflowError(f"缺少自定义角色：{', '.join(sorted(ROLES - names))}")
-    return brief
 
 
 def load_inputs(project: Path, brief_arg: str) -> tuple[Path, str, Path]:
-    brief = load_brief_and_agents(project, brief_arg)
+    brief = load_brief(project, brief_arg)
+    check_codex_agents(project)
     flow = (project / ".design-flow").resolve()
     template = (flow / "orchestrator.md").read_text(encoding="utf-8")
     for placeholder in ("{{BRIEF_PATH}}", "{{RUN_DIR}}", "{{RUN_ID}}"):
