@@ -17,7 +17,7 @@ description: >-
 | 场景 | 典型用户意图 | 是否启动 `iterate.py` | 业务源码权限 | 必读规程 |
 | --- | --- | --- | --- | --- |
 | **1. 需求拆分 (`plan`)** | 拆 PRD、核实现状、拍改前基线图、生成任务清单和 Brief | **否** | **只读**（原型仅放需求目录） | [references/mode-plan.md](references/mode-plan.md) |
-| **2. 纯 UI/UX 设计 (`design`)** | 出设计方案、设计契约、验收条目、参考分析或独立交互原型 | **否** | **只读**（原型仅放设计目录） | [references/mode-design.md](references/mode-design.md) |
+| **2. 纯 UI/UX 设计 (`design`)** | 出设计方案、设计契约、验收条目、参考分析、交互原型，或可自动播放、可切换多方案的单 HTML 功能 demo | **否** | **只读**（原型放设计目录；功能 demo 只写独立 demo worktree） | [references/mode-design.md](references/mode-design.md) |
 | **3. 独立审查 (`review`)** | 单独视觉审查（`visual`）、代码/diff 审核（`code`）、功能/构建 QA（`qa`）或联合审查（`all`） | **否** | **只读**（只出报告，不顺手改代码） | [references/mode-review.md](references/mode-review.md) |
 | **4. 完整迭代 (`iterate`)** | 按流程设计、实现、截图并持续多轮验收直到收敛 | **是** | 仅 `frontend_builder` 可写 | [references/mode-iterate.md](references/mode-iterate.md) |
 
@@ -40,7 +40,7 @@ description: >-
 各场景默认归档位置（相对于工作台下的 `.design-flow/projects/<项目名>/` 或单仓下的 `.design-flow/`）：
 
 - `plan`：`requirements/<主题>/`（含 `sources/`、`plan.md`、改前截图、`brief.md`、`references.json`）
-- `design`：`designs/<主题>/`（含 `sources/`、`design-contract.md`、`acceptance.md`、`reference-analysis.md`、可选 `prototype/`）
+- `design`：`designs/<主题>/`（含 `sources/`、`design-contract.md`、`acceptance.md`、`reference-analysis.md`、可选 `prototype/` 或 `demo/`）
 - `review`：`reviews/<主题>/`（含 `sources/`、`review-report.md`、`evidence/{visual,code,qa}/`）
 - `iterate`：`iterations/<run_id>/`（由 `iterate.py` 创建与管理）
 
@@ -51,7 +51,8 @@ description: >-
 3. **证据真实性**：实际打开浏览器、查看截图或执行命令后，才能声明通过；截图与日志必须真实非空。未运行或工具受阻的项目如实标为未验证/阻塞，不编造线程 ID、截图或日志。
 4. **产品语言表达**：需求清单、设计契约、验收条目与审查报告正文使用产品与设计语言；仅当技术事实改变用户可见行为、范围、依赖或验收条件时写入正文说明影响，其余工程细节留在交接与证据目录。
 5. **输入来源可追溯**：需求、PRD 或设计说明来自本地 Markdown、飞书文档、其他在线文档或对话时，先按 [需求输入来源与快照规程](references/input-sources.md) 落成场景目录下的 `sources/` 快照并登记来源与版本，再开始拆分、设计或审查。
-6. **视觉依据**：设计或视觉审查时，优先遵循业务仓库根目录的 `DESIGN.md`；业务仓库没有 `DESIGN.md` 时，参考本 Skill 内置的 [references/visual-principles.md](references/visual-principles.md)。
+6. **功能 demo**：需要在真实项目里制作可自动播放、可切换多方案并打包为单 HTML 的 demo 时，按 [功能 Demo 与多方案演示规程](references/demo-prototype.md) 执行，播放外壳使用内置的 [demo-kit](assets/demo-kit/README.md)；有 `plan.md` 时用 `scripts/plan_to_demo.py` 生成需求数据，demo 内可按任务查看需求并播放对应场景。
+7. **视觉依据**：设计或视觉审查时，优先遵循业务仓库根目录的 `DESIGN.md`；业务仓库没有 `DESIGN.md` 时，参考本 Skill 内置的 [references/visual-principles.md](references/visual-principles.md)。
 
 ## 新项目装配（可选）
 

@@ -23,7 +23,8 @@
 1. 先完成一个**代表性核心页面**的完整交互与视觉方案，再说明其余页面如何复用。
 2. 把抽象描述（如“清爽”“高级”）落成可观察的布局比例、字号字重层级、间距密度、色彩语义和组件状态规则。
 3. 覆盖适用的加载、空、错误、禁用、成功状态，以及桌面端与窄屏视口下的重排行为。
-4. 给出带稳定编号、分类（`build`/`interaction`/`responsive`/`visual`/`accessibility`）和优先级（`blocker`/`major`/`minor`）的可观察验收条目。
+4. 用户要求多方案时，为每个方案给出设计思路、关键差异、适用场景与取舍，并给出推荐方案及理由；验收条目以推荐方案为准，标明待评审确认。
+5. 给出带稳定编号、分类（`build`/`interaction`/`responsive`/`visual`/`accessibility`）和优先级（`blocker`/`major`/`minor`）的可观察验收条目。
 
 ### 3. 审核并沉淀设计文档
 主控审核设计方案与需求、现有界面模式是否一致，并在 `designs/<主题>/` 下写入：
@@ -40,11 +41,12 @@
 3. **`reference-analysis.md`（参考分析，有参考时生成）**：
    - 按 `baseline`、`reproduce`、`inspiration`、`competitor` 解释每份参考的 `target`、`focus`、采纳部分、排除部分及假设推演。
 4. **可选 `prototype/`**：若用户需要可点击预览的视觉/交互原型，只在 `designs/<主题>/prototype/` 下生成独立原型，**绝不写入业务源码目录**。
+5. **可选 `demo/`（功能 demo）**：用户需要在真实项目里演示功能、自动播放或对比多个方案时，按 [功能 Demo 与多方案演示规程](demo-prototype.md) 在独立 demo worktree 中实现，由 `frontend_builder`（或注入其规程的通用子智能体）只在该 worktree 写代码，打包为单 HTML 后放入 `designs/<主题>/demo/`，并在 `design-contract.md` 增加「方案对比与选择」。
 
 ## 交付产出与衔接
 
 向用户汇报：
-- `designs/<主题>/` 下的文档与原型路径；
+- `designs/<主题>/` 下的文档、原型与 demo 路径（有 demo 时附打开方式与各场景的直达参数）；
 - 核心设计决策、采用的设计原则与关键假设；
 - 待用户确认的设计取舍（如有）；
 - 说明后续如需进入开发实现，可通过 `iterate.py --design-dir designs/<主题>` 直接继承并冻结本目录的 `design-contract.md`、`acceptance.md`（及 `reference-analysis.md`），无缝衔接[完整迭代模式](mode-iterate.md)。

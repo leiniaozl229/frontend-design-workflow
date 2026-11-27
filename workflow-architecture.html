@@ -407,7 +407,7 @@
             </article>
             <article class="practice">
               <h3>2. 纯 UI/UX 设计 <code>design</code></h3>
-              <p>调度只读 <code>design_architect</code> 产出设计契约、验收条目、参考分析或独立原型。<strong>不改业务源码</strong>，后续可通过 <code>--design-dir</code> 直接衔接迭代。</p>
+              <p>调度只读 <code>design_architect</code> 产出设计契约、验收条目、参考分析、独立原型，或在独立 worktree 中制作可自动播放、可切换多方案的单 HTML demo。<strong>不改业务源码</strong>，后续可通过 <code>--design-dir</code> 直接衔接迭代。</p>
             </article>
             <article class="practice">
               <h3>3. 独立审查 <code>review</code></h3>
@@ -689,6 +689,7 @@
                   <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/mode-review.md"><code>mode-review.md</code></a></dt><dd>独立审查 <code>review</code></dd>
                   <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/mode-iterate.md"><code>mode-iterate.md</code></a></dt><dd>完整迭代 <code>iterate</code></dd>
                   <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/input-sources.md"><code>input-sources.md</code></a></dt><dd>本地文档、飞书文档等输入的快照与登记</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/demo-prototype.md"><code>demo-prototype.md</code></a></dt><dd>可播放、多方案的单 HTML 功能 demo</dd>
                   <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/roles-and-handoff.md"><code>roles-and-handoff.md</code></a></dt><dd>角色职责、委派与并发协调</dd>
                   <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="references/visual-principles.md"><code>visual-principles.md</code></a></dt><dd>内置视觉原则，装配为 <code>DESIGN.md</code></dd>
                   <dt><code class="branch" aria-hidden="true">│  └─ </code><code>roles/</code></dt><dd>五个角色的唯一定义</dd>
@@ -698,11 +699,13 @@
                   <dt><code class="branch" aria-hidden="true">│  │  ├─ </code><a href="assets/design-flow/iteration.md"><code>iteration.md</code></a>&nbsp;·&nbsp;<code>.schema.json</code></dt><dd>单轮主控模板与结果格式</dd>
                   <dt><code class="branch" aria-hidden="true">│  │  ├─ </code><a href="assets/design-flow/source_snapshot.py"><code>source_snapshot.py</code></a></dt><dd>每轮源码快照</dd>
                   <dt><code class="branch" aria-hidden="true">│  │  └─ </code><code>run.py</code>&nbsp;·&nbsp;<code>orchestrator.md</code></dt><dd>旧单次入口（仅 Codex CLI）</dd>
-                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><code>templates/</code></dt><dd>需求、清单、参考、审查报告与浏览器采证模板</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="assets/demo-kit/README.md"><code>demo-kit/</code></a></dt><dd>demo 的方案切换、功能播放与需求面板外壳，含示例</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><code>templates/</code></dt><dd>需求、清单、参考、审查报告、demo 说明与浏览器采证模板</dd>
                   <dt><code class="branch" aria-hidden="true">│  └─ </code><code>codex/</code></dt><dd>Codex 角色所需的 <code>[agents]</code> 配置片段</dd>
                   <dt><code class="branch" aria-hidden="true">├─ </code><code>scripts/</code></dt><dd>可直接运行的工具脚本</dd>
                   <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="scripts/setup_workflow.py"><code>setup_workflow.py</code></a></dt><dd>安装原生角色或完整装配</dd>
-                  <dt><code class="branch" aria-hidden="true">│  └─ </code><a href="scripts/collect_review_context.py"><code>collect_review_context.py</code></a></dt><dd>只读采集 Git 版本与 diff</dd>
+                  <dt><code class="branch" aria-hidden="true">│  ├─ </code><a href="scripts/collect_review_context.py"><code>collect_review_context.py</code></a></dt><dd>只读采集 Git 版本与 diff</dd>
+                  <dt><code class="branch" aria-hidden="true">│  └─ </code><a href="scripts/plan_to_demo.py"><code>plan_to_demo.py</code></a></dt><dd>从 plan.md 任务清单生成 demo 需求数据</dd>
                   <dt><code class="branch" aria-hidden="true">└─ </code><code>tests/</code></dt><dd>脚本与控制器的离线测试</dd>
                 </dl>
               </div>
@@ -722,7 +725,7 @@
                   <dt><code class="branch" aria-hidden="true">   ├─ </code><code>roles/</code></dt><dd>角色规程，供通用子智能体加载</dd>
                   <dt><code class="branch" aria-hidden="true">   ├─ </code><code>brief.md</code>&nbsp;·&nbsp;<code>references.json</code></dt><dd>当前需求与参考，升级时保留</dd>
                   <dt><code class="branch" aria-hidden="true">   ├─ </code><code>requirements/&lt;主题&gt;/</code></dt><dd><code>plan</code>：需求快照、清单、改前截图、Brief</dd>
-                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>designs/&lt;主题&gt;/</code></dt><dd><code>design</code>：设计契约、验收、原型</dd>
+                  <dt><code class="branch" aria-hidden="true">   ├─ </code><code>designs/&lt;主题&gt;/</code></dt><dd><code>design</code>：设计契约、验收、原型与单 HTML demo</dd>
                   <dt><code class="branch" aria-hidden="true">   ├─ </code><code>reviews/&lt;主题&gt;/</code></dt><dd><code>review</code>：审查报告与证据</dd>
                   <dt><code class="branch" aria-hidden="true">   ├─ </code><code>iterations/&lt;运行 ID&gt;/</code></dt><dd><code>iterate</code>：每轮记录，结构见上一节</dd>
                   <dt><code class="branch" aria-hidden="true">   └─ </code><code>runs/</code></dt><dd>旧单次入口的运行记录</dd>

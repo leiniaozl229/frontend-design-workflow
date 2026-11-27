@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>demo-kit 示例 · 智能体列表</title>
+  <style>
+    body { margin: 0; font: 14px/1.6 -apple-system, "PingFang SC", sans-serif; color: #1f2147; background: #f6f6fb; }
+    main { max-width: 960px; margin: 0 auto; padding: 40px 24px 140px; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    h1 { font-size: 22px; margin: 0; }
+    button { font: inherit; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+    .primary { background: #5b5bd6; color: #fff; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .card { padding: 16px; border-radius: 12px; background: #fff; border: 1px solid #e4e4f2; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
+    th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #ececf6; }
+    *, *::before, *::after { box-sizing: border-box; }
+    dialog { border: 0; border-radius: 16px; padding: 0; width: min(440px, calc(100vw - 32px)); color: inherit;
+      box-shadow: 0 24px 64px rgba(20, 20, 60, .24); }
+    dialog::backdrop { background: rgba(20, 21, 45, .4); }
+    dialog form { display: grid; gap: 18px; padding: 22px 24px 20px; }
+    dialog h2 { margin: 0; font-size: 17px; }
+    .field { display: grid; gap: 6px; }
+    label { font-size: 13px; color: #55577f; }
+    input { width: 100%; font: inherit; padding: 9px 12px; border: 1px solid #cfd0e6; border-radius: 10px; outline: none; }
+    input:focus { border-color: #5b5bd6; box-shadow: 0 0 0 3px rgba(91, 91, 214, .15); }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .ghost { background: #f0f0f8; color: #3a3c66; }
+    .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%); background: #1d7a4f; color: #fff;
+      padding: 8px 16px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>智能体</h1>
+      <button class="primary" data-demo="create">新建智能体</button>
+    </header>
+    <section id="list"></section>
+  </main>
+  <dialog data-demo="dialog">
+    <form method="dialog">
+      <h2>新建智能体</h2>
+      <div class="field">
+        <label for="name">名称</label>
+        <input id="name" data-demo="name" autocomplete="off" placeholder="例如：客服助手">
+      </div>
+      <div class="actions">
+        <button class="ghost" value="cancel" formnovalidate>取消</button>
+        <button class="primary" data-demo="save" value="save">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="demo-kit.js"></script>
+  <!-- 由 scripts/plan_to_demo.py --format global 从 example-plan.md 生成 -->
+  <script src="example-plan.js"></script>
+  <script>
+    // 1. 先创建演示外壳，同步拿到当前方案，再渲染应用。
+    const demo = DemoKit.createDemo({
+      title: '智能体列表',
+      // 需求清单面板：任务来自 plan.md，场景与步骤通过 tasks / task 关联到任务
+      plan: window.DEMO_PLAN,
+      planPanel: 'open',
+      variants: [
+        { id: 'cards', name: '方案 A · 卡片', summary: '卡片网格，突出头像与描述，适合数量少、需浏览的场景' },
+        { id: 'table', name: '方案 B · 表格', summary: '紧凑表格，便于对比与批量操作，适合数量多的场景' }
+      ],
+      scenarios: [
+        {
+          id: 'create',
+          name: '新建智能体',
+          tasks: ['T1', 'T2'],
+          steps: [
+            { caption: '列表页展示已有智能体的名称与描述', action: 'caption', target: '#list', task: 'T1', req: 'PRD 3.1' },
+            { caption: '点击右上角「新建智能体」', target: '[data-demo="create"]', task: 'T2', req: 'PRD 3.2' },
+            { caption: '输入名称', action: 'fill', target: '[data-demo="name"]', value: '客服助手', task: 'T2' },
+            { caption: '保存后回到列表', target: '[data-demo="save"]', task: 'T2' },
+            { caption: '提示创建成功，新智能体出现在列表顶部', action: 'waitFor', target: '[data-demo="toast"]', task: 'T2', req: 'PRD 3.2' },
+            { caption: '表格方案中，新行带「新建」标记', action: 'caption', target: '[data-demo="row-new"]', variants: ['table'], task: 'T2' }
+          ],
+          end: '演示结束。可切换方案后重播对比。'
+        }
+      ]
+    })
+
+    // 2. 应用代码：按 demo.variant 渲染不同方案，共享数据与交互。
+    const agents = [{ name: '销售助理', desc: '跟进线索与报价' }, { name: '知识问答', desc: '基于企业文档回答问题' }]
+    const list = document.getElementById('list')
+    const dialog = document.querySelector('[data-demo="dialog"]')
+    function render(newName) {
+      if (demo.variant === 'table') {
+        list.innerHTML = '<table><thead><tr><th>名称</th><th>描述</th></tr></thead><tbody>' +
+          agents.map(a => `<tr ${a.name === newName ? 'data-demo="row-new"' : ''}><td>${a.name}${a.name === newName ? ' · 新建' : ''}</td><td>${a.desc}</td></tr>`).join('') +
+          '</tbody></table>'
+      } else {
+        list.innerHTML = '<div class="cards">' + agents.map(a => `<div class="card"><strong>${a.name}</strong><div>${a.desc}</div></div>`).join('') + '</div>'
+      }
+    }
+    const nameInput = document.querySelector('[data-demo="name"]')
+    document.querySelector('[data-demo="create"]').addEventListener('click', () => {
+      nameInput.value = ''
+      dialog.returnValue = ''
+      dialog.showModal()
+    })
+    dialog.addEventListener('close', () => {
+      const name = nameInput.value.trim()
+      if (dialog.returnValue !== 'save' || !name) return
+      agents.unshift({ name, desc: '演示数据' })
+      render(name)
+      const toast = Object.assign(document.createElement('div'), { className: 'toast', textContent: '创建成功' })
+      toast.dataset.demo = 'toast'
+      document.body.appendChild(toast)
+      setTimeout(() => toast.remove(), 2500)
+    })
+    render()
+  </script>
+</body>
+</html>

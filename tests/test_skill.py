@@ -134,11 +134,24 @@ class SkillPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
             for idx, path in enumerate(targets):
                 py_compile.compile(str(path), cfile=str(Path(tmp) / f"mod_{idx}.pyc"), doraise=True)
-        mjs = SKILL_ROOT / "assets" / "templates" / "browser-check.example.mjs"
+        scripts = [SKILL_ROOT / "assets" / "templates" / "browser-check.example.mjs",
+                   SKILL_ROOT / "assets" / "demo-kit" / "demo-kit.js"]
         node = shutil.which("node")
         if node:
-            check = subprocess.run([node, "--check", str(mjs)], capture_output=True, text=True, check=False)
-            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+            for script in scripts:
+                check = subprocess.run([node, "--check", str(script)], capture_output=True, text=True, check=False)
+                self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+    def test_demo_kit_package(self) -> None:
+        kit = SKILL_ROOT / "assets" / "demo-kit"
+        for name in ("demo-kit.js", "demo-kit.d.ts", "README.md", "example.html"):
+            self.assertGreater((kit / name).stat().st_size, 0, name)
+        source = (kit / "demo-kit.js").read_text(encoding="utf-8")
+        self.assertIn("global.DemoKit = { createDemo, getVariant", source)
+        self.assertNotRegex(source, r"(?m)^\s*(import|export)\s", "demo-kit 需保持经典脚本，便于 file:// 与单 HTML 内联")
+        example = (kit / "example.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="demo-kit.js"></script>', example)
+        self.assertIn("DemoKit.createDemo", example)
 
     def test_setup_agents_for_each_harness(self) -> None:
         expected = {
@@ -262,6 +275,43 @@ class SkillPackageTests(unittest.TestCase):
             self.assertTrue((project / ".agents/agents/qa_reviewer.md").is_file())
             self.assertFalse(any(SKILL_ROOT.glob("scripts/__pycache__")))
             self.assertFalse(any(SKILL_ROOT.glob("assets/**/__pycache__")))
+
+    def test_plan_to_demo_parses_task_table(self) -> None:
+        script = SKILL_ROOT / "scripts" / "plan_to_demo.py"
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            plan = Path(tmp) / "agent-list" / "plan.md"
+            plan.parent.mkdir()
+            template = (SKILL_ROOT / "assets" / "templates" / "plan.md").read_text(encoding="utf-8")
+            rows = (
+                "| T1 | PRD 3.1 展示描述<br>现状：无描述 | [列表](briefs/T1.md)展示 `描述` | 无 | 进入列表看到描述 | 设计中 | `briefs/T1.md` | | |\n"
+                "| T2 | 支持 a \\| b 两种排序 | **排序** | T1 | 切换排序 | 待排期 | | | |\n"
+            )
+            plan.write_text(template.replace("| | | | | | | | | |\n", rows), encoding="utf-8")
+            proc = subprocess.run([sys.executable, str(script), "--plan", str(plan)],
+                                  capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            data = json.loads(proc.stdout)
+            self.assertEqual(data["title"], "需求交付清单 · agent-list")
+            self.assertEqual([task["id"] for task in data["tasks"]], ["T1", "T2"])
+            first, second = data["tasks"]
+            self.assertEqual(first["requirement"], "PRD 3.1 展示描述\n现状：无描述")
+            self.assertEqual(first["deliverable"], "列表展示 描述")
+            self.assertEqual(first["brief"], "briefs/T1.md")
+            self.assertNotIn("latest_run", first)
+            self.assertEqual(second["requirement"], "支持 a | b 两种排序")
+            self.assertEqual(second["deliverable"], "排序")
+
+            output = Path(tmp) / "out" / "plan.js"
+            proc = subprocess.run([sys.executable, str(script), "--plan", str(plan), "--format", "global",
+                                   "--output", str(output)], capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(output.read_text(encoding="utf-8").startswith("window.DEMO_PLAN = {"))
+
+            plan.write_text(template, encoding="utf-8")
+            empty = subprocess.run([sys.executable, str(script), "--plan", str(plan)],
+                                   capture_output=True, text=True, check=False)
+            self.assertNotEqual(empty.returncode, 0)
+            self.assertIn("任务编号", empty.stderr)
 
     @unittest.skipUnless(shutil.which("git"), "Git is required for collect_review_context tests")
     def test_collect_review_context_readonly(self) -> None:
