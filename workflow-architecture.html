@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>前端设计工作流 · 架构与使用指南</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1e2241;
+      --muted: #525671;
+      --accent: #4d46a2;
+      --deep: #2a3066;
+      --deep-gradient: linear-gradient(105deg, #27346d, #453478);
+      --on-deep: #f8f7ff;
+      --on-deep-muted: #dedaff;
+      --highlight: #d1bdf8;
+      --plan: #dce4fa;
+      --build: #bfcdf3;
+      --paper: #faf9ff;
+      --inset: #edf0fb;
+      --tint: #e7e9f7;
+      --lavender: #ebe3f9;
+      --line: #d6d9ed;
+      --wire: #666e9e;
+      --gap: 18px;
+      color: var(--ink);
+      font: 500 15px/1.65 Manrope, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 86% 4%, #e1d6fa, transparent 52%), linear-gradient(145deg, #e1eafa, #ede6fa); }
+    h1, h2, h3, h4, p, figure, ol, dl, dd, pre { margin: 0; }
+    h1, h2, h3, h4 { line-height: 1.3; }
+    h1 { font-size: clamp(32px, 3.35vw, 49px); font-weight: 660; letter-spacing: -.055em; }
+    h2 { font-size: clamp(20px, 1.55vw, 24px); letter-spacing: -.045em; font-weight: 660; }
+    h3 { font-size: 17px; font-weight: 690; }
+    h4 { font-size: 16px; }
+    a { color: inherit; text-decoration: none; }
+    button { color: inherit; font: inherit; cursor: pointer; }
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    ::selection { color: var(--ink); background: var(--highlight); }
+    [id] { scroll-margin-top: 16px; }
+    .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .frame { width: min(100%, 1424px); margin-inline: auto; padding-inline: clamp(16px, 3.35vw, 52px); }
+    .toolbar, .brand, .nav-links, .card-head, .switch, .controller, .host-head, .role, .fig-note, .decision, .check-group { display: flex; align-items: center; }
+    .toolbar { min-height: 84px; justify-content: space-between; gap: 18px; }
+    .brand { gap: 10px; font-size: 18px; font-weight: 750; letter-spacing: -.055em; }
+    .brand-mark, .round-icon { display: grid; place-items: center; flex: none; }
+    .brand-mark { width: 36px; height: 36px; border-radius: 12px; background: var(--deep); color: var(--on-deep-muted); }
+    .nav-links { gap: 4px; font-size: 13px; font-weight: 650; }
+    .nav-links a { display: flex; align-items: center; border-radius: 999px; min-height: 40px; padding: 8px 13px; }
+    .nav-links a:hover { background: var(--plan); }
+    .hero { display: grid; grid-template-columns: 1.24fr 1fr; align-items: center; gap: 30px; margin: 16px 0 28px; }
+    .hero p { margin-top: 9px; font-size: 14px; color: var(--muted); }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .metric { position: relative; display: grid; align-content: center; min-height: 84px; padding: 10px 18px; border-radius: 22px; background: var(--paper); }
+    .metric b { font-size: 30px; line-height: 1.15; letter-spacing: -.06em; font-weight: 550; font-variant-numeric: tabular-nums; }
+    .metric span { margin-top: 4px; font-size: 12px; color: var(--muted); font-weight: 620; }
+    .metric .icon { position: absolute; right: 16px; top: 17px; width: 16px; height: 16px; color: var(--accent); }
+    .rows { display: grid; gap: var(--gap); padding-bottom: 32px; }
+    .top-row, .bottom-row { display: grid; gap: var(--gap); align-items: stretch; }
+    .top-row { grid-template-columns: minmax(0, 2.13fr) minmax(270px, 1fr); }
+    .bottom-row { grid-template-columns: minmax(270px, 1fr) minmax(0, 2.13fr); }
+    .card { min-width: 0; padding: clamp(20px, 2.05vw, 30px); border-radius: 28px; background: var(--paper); }
+    .card-head { justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .switch { gap: 2px; padding: 3px; border-radius: 999px; background: var(--tint); }
+    .switch button { border: 0; border-radius: 999px; padding: 6px 15px; min-height: 35px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; }
+    .switch button:hover { background: var(--plan); }
+    .switch button[aria-pressed="true"] { color: var(--on-deep); background: var(--deep); }
+    .controller { justify-content: space-between; gap: 12px; border-radius: 18px; padding: 15px 18px; color: var(--on-deep); background: var(--deep-gradient); }
+    .controller-title, .host-title { display: flex; align-items: center; gap: 9px; }
+    .controller-title .icon { color: var(--highlight); }
+    .controller p { font-size: 12px; color: var(--on-deep-muted); }
+    .exchange { display: flex; height: 39px; align-items: stretch; justify-content: space-around; }
+    .edge { position: relative; display: flex; align-items: center; padding-left: 11px; color: var(--muted); font-size: 11px; font-weight: 640; }
+    .edge::before { content: ""; position: absolute; left: 0; top: 0; height: 100%; border-left: 1.5px solid var(--wire); }
+    .edge::after, .wire::after, .fork .arm::after { content: ""; position: absolute; width: 6px; height: 6px; border: solid var(--wire); border-width: 0 1.5px 1.5px 0; }
+    .edge.down::after { bottom: 1px; left: -2.5px; transform: rotate(45deg); }
+    .edge.up::before { border-left-style: dashed; }
+    .edge.up::after { top: 1px; left: -2.5px; transform: rotate(225deg); }
+    .host { padding: 17px; border: 1px solid var(--line); border-radius: 20px; background: var(--inset); }
+    .host-head { flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; margin-bottom: 16px; }
+    .host-title { color: var(--deep); }
+    .host-title .icon { width: 18px; }
+    .host-head p { color: var(--muted); font-size: 12px; }
+    .pipeline { display: grid; grid-template-columns: minmax(0,1fr) 24px minmax(0,1fr) 32px minmax(0,1.25fr); align-items: center; }
+    .step { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 143px; padding: 15px; border-radius: 15px; }
+    .plan { background: var(--plan); }
+    .build { background: var(--build); }
+    .step > .icon { width: 24px; height: 24px; color: var(--deep); margin-bottom: 18px; }
+    .step p, .role p { font-size: 12px; line-height: 1.5; margin-top: 3px; }
+    .wire, .fork { position: relative; color: var(--wire); }
+    .wire { border-top: 1.5px solid var(--wire); }
+    .wire::after, .fork .arm::after { top: 50%; right: 1px; transform: translateY(-50%) rotate(-45deg); }
+    .reviews { align-self: stretch; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+    .role { gap: 9px; padding: 10px 12px; border-radius: 14px; background: var(--tint); }
+    .role:first-child { background: var(--highlight); }
+    .role .icon { width: 19px; height: 19px; color: var(--deep); }
+    .fork { align-self: stretch; --arm-inset: calc(25% - 2px); }
+    .fork::before { content: ""; position: absolute; top: 50%; left: 0; width: 44%; border-top: 1.5px solid var(--wire); }
+    .fork .arm { position: absolute; left: 43%; right: 0; height: calc(50% - var(--arm-inset)); border-left: 1.5px solid var(--wire); }
+    .fork .arm:first-child { top: var(--arm-inset); border-top: 1.5px solid var(--wire); border-top-left-radius: 5px; }
+    .fork .arm:last-child { bottom: var(--arm-inset); border-bottom: 1.5px solid var(--wire); border-bottom-left-radius: 5px; }
+    .fork .arm:first-child::after { top: 0; }
+    .fork .arm:last-child::after { top: 100%; }
+    .fig-note { gap: 8px; align-items: flex-start; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .fig-note .icon { color: var(--accent); width: 16px; height: 20px; }
+    .decision-card { display: flex; flex-direction: column; }
+    .decision-card .card-head { margin-bottom: 8px; }
+    .decisions { display: grid; flex: 1; align-content: space-evenly; }
+    .decision { align-items: flex-start; gap: 12px; padding: 12px 0; }
+    .decision + .decision { border-top: 1px solid var(--line); }
+    .round-icon { width: 34px; height: 34px; border-radius: 50%; color: var(--deep); background: var(--plan); }
+    .round-icon .icon { width: 17px; height: 17px; }
+    .decision:first-child .round-icon { background: var(--highlight); }
+    .decision:last-child .round-icon { background: var(--lavender); color: #5c407d; }
+    .decision p, .baseline dd, .evidence p { color: var(--muted); font-size: 13px; }
+    .decision p { margin-top: 4px; }
+    .baseline dl { margin-top: 14px; display: grid; gap: 11px; }
+    .baseline dt { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+    .baseline dt::before { content: ""; width: 8px; height: 8px; border-radius: 3px; background: var(--accent); }
+    .baseline dd { margin: 2px 0 0 16px; }
+    .evidence .card-head { margin-bottom: 14px; }
+    .check-group { align-items: flex-start; gap: 17px; }
+    .check-group + .check-group { margin-top: 12px; }
+    .check-group h3 { flex: 0 0 68px; font-size: 14px; padding-top: 7px; }
+    .checks { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .checks div { grid-column: span 2; display: grid; align-content: start; padding: 10px 12px; border-radius: 12px; background: var(--tint); }
+    .check-group.visual .checks div { grid-column: span 3; background: var(--plan); }
+    .checks dt { font-weight: 700; font-size: 13px; }
+    .checks dd { font-size: 12px; color: var(--muted); }
+    .report-note { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 11px 13px; border-radius: 12px; background: var(--lavender); }
+    .report-note .icon { width: 17px; height: 19px; color: var(--accent); }
+    .report-note h3 { font-size: 14px; }
+    .report-note p { margin-top: 4px; }
+    .evidence .rule { border-top: 1px solid var(--line); padding-top: 11px; margin-top: 14px; }
+    .guide { display: grid; gap: var(--gap); }
+    .guide h2 { font-size: clamp(23px, 2vw, 29px); }
+    .guide p, .guide dd { color: var(--muted); font-size: 14px; }
+    .guide a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+    .guide a:hover { color: var(--ink); }
+    .guide code { overflow-wrap: anywhere; }
+    pre, code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: .94em; }
+    .ordered-steps, .mode-grid, .practice-grid, .output-grid, .docs-grid, .control-details { display: grid; gap: 14px; }
+    .ordered-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 0; }
+    .ordered-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 16px; background: var(--tint); }
+    .ordered-steps .round-icon { width: 28px; height: 28px; background: var(--build); color: var(--deep); font-size: 13px; font-weight: 750; }
+    .ordered-steps p, .practice-grid p { margin-top: 5px; }
+    .controller-intro { margin-bottom: 14px; }
+    .source-link { font-size: 13px; }
+    .schedule-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .control-details { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); margin-top: 16px; }
+    .control-panel { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
+    .control-panel h3 { margin-bottom: 9px; }
+    .control-panel p + p { margin-top: 8px; }
+    .control-example { padding: 10px 12px; border-radius: 10px; background: var(--lavender); }
+    .control-rules > div { display: grid; grid-template-columns: minmax(110px, .34fr) minmax(0, 1fr); gap: 10px; padding: 7px 0; }
+    .control-rules > div + div { border-top: 1px solid var(--line); }
+    .control-rules dt { color: var(--deep); font-size: 14px; font-weight: 700; }
+    .doc-phase + .doc-phase { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .doc-phase > h3 { margin-bottom: 10px; }
+    .doc-chain { display: grid; grid-template-columns: minmax(0, 1fr) minmax(68px, .25fr) minmax(0, 1fr) minmax(68px, .25fr) minmax(0, 1fr); align-items: stretch; gap: 8px; }
+    .doc-design { grid-template-columns: minmax(0, 1fr) minmax(68px, .25fr) minmax(0, 1.6fr); }
+    .doc-execution { grid-template-columns: minmax(0, 1fr) minmax(68px, .25fr) minmax(0, 2fr); }
+    .doc-node { min-width: 0; padding: 12px 14px; border-radius: 14px; background: var(--inset); }
+    .doc-node h4 { margin-bottom: 4px; }
+    .doc-node p { font-size: 13px; }
+    .doc-node p + p { margin-top: 4px; }
+    .doc-frozen { background: var(--plan); }
+    .doc-host { background: var(--deep-gradient); color: var(--on-deep); }
+    .guide .doc-host p { color: var(--on-deep-muted); }
+    .doc-reviews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .doc-visual { background: var(--lavender); }
+    .doc-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--muted); text-align: center; font-size: 11px; }
+    .doc-wire { position: relative; display: block; width: 100%; border-top: 1.5px solid var(--wire); }
+    .doc-wire::after { content: ""; position: absolute; top: 50%; right: 1px; width: 6px; height: 6px; border: solid var(--wire); border-width: 0 1.5px 1.5px 0; transform: translateY(-50%) rotate(-45deg); }
+    .doc-down { min-height: 38px; }
+    .doc-down .doc-wire { width: 0; height: 12px; border-top: 0; border-left: 1.5px solid var(--wire); }
+    .doc-down .doc-wire::after { top: auto; right: -2.5px; bottom: 0; transform: rotate(45deg); }
+    .mode-grid, .practice-grid, .docs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mode-grid { margin-top: 16px; }
+    .mode { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 16px; padding: 15px; }
+    .mode p { margin: 6px 0 12px; }
+    .command-list { margin-top: auto; padding: 4px 10px; border-radius: 10px; background: var(--deep); color: var(--on-deep); }
+    .command-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 0; }
+    .command-row + .command-row { border-top: 1px solid #ffffff33; }
+    .copy { padding: 3px 8px; min-height: 30px; border: 1px solid #ffffff55; border-radius: 999px; background: transparent; color: inherit; font-size: 12px; }
+    .copy:hover { background: #ffffff26; }
+    .copy:focus-visible { outline-color: var(--highlight); outline-offset: 1px; }
+    .command code { white-space: pre-wrap; }
+    .guide .copy-status { margin: 0; font-size: 12px; color: var(--accent); }
+    .guide .copy-status:not(:empty) { margin-top: 6px; }
+    .guide-subsection { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .guide-subsection h3 { margin-bottom: 5px; }
+    .guide-subsection p + p { margin-top: 5px; }
+    .practice { padding: 5px 0 5px 14px; border-left: 2px solid var(--build); }
+    .output-grid { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: start; }
+    .trail { display: grid; gap: 8px; padding: 0; list-style: none; }
+    .trail li { padding: 9px 11px; border-radius: 10px; background: var(--tint); }
+    .trail li:first-child { background: var(--lavender); }
+    .trail h3 { font-size: 15px; margin-bottom: 2px; }
+    .tree { min-width: 0; padding: 12px 14px; border-radius: 15px; background: var(--inset); color: var(--deep); font-size: 13px; line-height: 1.45; }
+    .tree dl { display: grid; grid-template-columns: fit-content(66%) minmax(0, 1fr); gap: 3px 12px; margin-top: 4px; }
+    .tree dt { display: flex; align-items: baseline; min-width: 0; }
+    .tree dt .branch { flex: none; white-space: pre; }
+    .tree code { font-size: inherit; }
+    .guide .tree dd { font-size: inherit; }
+    .docs-group { min-width: 0; }
+    .docs-group h3 { margin-bottom: 7px; }
+    .docs-group dl { display: grid; gap: 6px; }
+    .docs-group dl > div { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); }
+    .docs-group dt { font-size: 14px; font-weight: 650; }
+    .guide .docs-group dd { font-size: 13px; }
+    .print-only { display: none; }
+    @media (max-width: 1100px) {
+      .top-row { grid-template-columns: minmax(0, 1fr); }
+      .decisions { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+      .decision + .decision { border-top: 0; }
+      .decision { padding-bottom: 0; }
+      .bottom-row { grid-template-columns: minmax(0, .9fr) minmax(0, 1.6fr); }
+      .check-group { display: block; }
+      .check-group h3 { margin-bottom: 6px; padding-top: 0; }
+      .schedule-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 740px) {
+      :root { --gap: 12px; }
+      .toolbar { display: grid; justify-content: stretch; gap: 7px; padding-top: 10px; }
+      .nav-links { flex-wrap: wrap; justify-content: space-between; gap: 0; font-size: 12px; }
+      .nav-links a { padding: 5px 3px; }
+      .hero { grid-template-columns: 1fr; gap: 16px; margin: 12px 0 16px; }
+      .metric { min-height: 70px; padding: 9px 14px; border-radius: 18px; }
+      .metric b { font-size: 24px; }
+      .metric .icon { top: 12px; right: 11px; width: 14px; }
+      .bottom-row { grid-template-columns: 1fr; }
+      .card { padding: 19px; border-radius: 23px; }
+      .decisions { grid-template-columns: 1fr; gap: 0; }
+      .decision { padding: 12px 0; }
+      .decision + .decision { border-top: 1px solid var(--line); }
+      .decision:last-child { padding-bottom: 0; }
+      .ordered-steps, .mode-grid, .practice-grid, .output-grid, .docs-grid, .control-details { grid-template-columns: 1fr; }
+      .ordered-steps, .mode-grid, .control-details { gap: 8px; }
+      .doc-chain { grid-template-columns: 1fr; gap: 0; }
+      .doc-link { min-height: 38px; }
+      .doc-wire { width: 0; height: 12px; border-top: 0; border-left: 1.5px solid var(--wire); }
+      .doc-wire::after { top: auto; right: -2.5px; bottom: 0; transform: rotate(45deg); }
+      .tree { padding-inline: 10px; font-size: 12px; }
+      .tree dl { gap: 3px 7px; }
+    }
+    @media (max-width: 570px) {
+      .metrics { gap: 6px; }
+      .metric span { font-size: 11px; }
+      .card-head { gap: 8px; margin-bottom: 13px; }
+      .switch button { padding-inline: 11px; }
+      .controller { align-items: flex-start; flex-direction: column; gap: 4px; }
+      .controller p { padding-left: 31px; }
+      .host { padding: 13px; }
+      .host-head { display: block; }
+      .host-head p { margin: 4px 0 0 27px; }
+      .pipeline { grid-template-columns: 1fr; }
+      .step { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 68px; padding: 10px 14px; }
+      .step > .icon { margin: 0; width: 20px; height: 20px; }
+      .wire { border-top: 0; border-left: 1.5px solid var(--wire); height: 20px; justify-self: center; }
+      .wire::after { top: auto; right: -2.5px; bottom: 1px; transform: rotate(45deg); }
+      .fork { height: 25px; }
+      .fork::before { top: 0; left: 50%; width: 0; height: 50%; border-top: 0; border-left: 1.5px solid var(--wire); }
+      .fork .arm { top: 50%; bottom: auto; height: 50%; }
+      .fork .arm:first-child { top: 50%; left: calc(25% - 2px); right: 50%; }
+      .fork .arm:last-child { left: 50%; right: calc(25% - 2px); bottom: 0; border: solid var(--wire); border-width: 1.5px 1.5px 0 0; border-radius: 0 5px 0 0; }
+      .fork .arm:first-child::after, .fork .arm:last-child::after { top: auto; bottom: 0; transform: rotate(45deg); }
+      .fork .arm:first-child::after { left: -3.5px; }
+      .fork .arm:last-child::after { right: -3.5px; }
+      .reviews { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+      .role { display: block; }
+      .role .icon { margin-bottom: 3px; }
+      .checks { gap: 5px; }
+      .checks div { padding: 9px; }
+      .control-rules > div { grid-template-columns: 1fr; gap: 2px; }
+    }
+    @media (max-width: 460px) {
+      .nav-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .doc-reviews { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @page { size: A4 landscape; margin: 9mm; }
+    @media print {
+      :root { font-size: 12px; line-height: 1.45; }
+      * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      body { background: white; }
+      .toolbar, .switch, .copy, .copy-status { display: none; }
+      .frame { width: 100%; padding: 0; }
+      .hero { display: block; margin: 0 0 9px; }
+      h1 { font-size: 25px; }
+      h2 { font-size: 17px; }
+      .hero p { margin-top: 2px; }
+      .metrics { display: none; }
+      .rows, .top-row, .bottom-row { gap: 8px; }
+      .top-row { grid-template-columns: 1.88fr 1fr; }
+      .bottom-row { grid-template-columns: 1fr 1.88fr; }
+      .card { break-inside: avoid; border-radius: 14px; padding: 10px; }
+      .card-head { margin-bottom: 8px; }
+      .decisions { display: block; }
+      .decision { padding: 6px 0; }
+      .exchange { height: 27px; }
+      .host { padding: 10px; }
+      .host-head { margin-bottom: 8px; }
+      .step { min-height: 82px; padding: 8px; }
+      .step > .icon { margin-bottom: 8px; }
+      .role { padding: 6px 8px; }
+      .role h4, .step h4 { font-size: 13px; }
+      .role p, .step p { font-size: 11px; }
+      .controller { padding: 8px 12px; }
+      .fig-note { display: none; }
+      .print-only { display: block; font-size: 11px; margin-top: 6px; color: var(--muted); }
+      .baseline dl { gap: 5px; margin-top: 6px; }
+      .check-group { display: flex; }
+      .check-group + .check-group { margin-top: 8px; }
+      .check-group h3 { flex-basis: 60px; }
+      .checks div { padding: 5px 8px; }
+      .report-note { margin-top: 8px; padding: 7px 9px; }
+      .report-note p { margin-top: 2px; }
+      .decision p, .baseline dd, .evidence p { font-size: 11px; }
+      .evidence .rule { margin-top: 8px; padding-top: 6px; }
+      .rows { display: block; padding-bottom: 0; }
+      .bottom-row { margin-top: 8px; }
+      .guide { display: block; break-before: page; }
+      .guide .card { break-inside: auto; }
+      .guide .card + .card { margin-top: 7px; }
+      .guide h2 { font-size: 17px; }
+      .guide h3 { font-size: 13px; }
+      .guide p, .guide dd, .docs-group dt, .guide .docs-group dd { font-size: 11px; }
+      .ordered-steps, .mode-grid, .practice-grid, .output-grid, .docs-grid, .control-details { gap: 9px; }
+      .ordered-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .schedule-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .control-details { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); margin-top: 9px; }
+      .controller-intro { margin-bottom: 8px; }
+      .control-rules dt, .source-link { font-size: 11px; }
+      .control-rules > div { padding: 4px 0; }
+      .control-panel, .control-example { padding: 8px; }
+      .doc-phase + .doc-phase { margin-top: 10px; padding-top: 8px; }
+      .doc-phase > h3 { margin-bottom: 5px; }
+      .doc-node { padding: 7px 9px; }
+      .doc-node h4 { font-size: 12px; }
+      .doc-link { font-size: 9px; }
+      .doc-down { min-height: 28px; }
+      .mode-grid, .practice-grid, .output-grid, .docs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .ordered-steps li, .mode { padding: 8px; }
+      .mode-grid, .guide-subsection { margin-top: 9px; }
+      .guide-subsection { padding-top: 7px; }
+      .mode p { margin: 3px 0 6px; }
+      .command-row { display: block; }
+      .tree { font-size: 11px; }
+      .tree dl { row-gap: 1px; }
+      .docs-group dl { gap: 2px; }
+      .docs-group dl > div { padding: 3px 0; }
+    }
+    @media (forced-colors: active) {
+      .switch button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+    }
+  </style>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="network" viewBox="0 0 24 24"><rect x="2" y="9" width="6" height="6" rx="1.5"/><rect x="16" y="2" width="6" height="6" rx="1.5"/><rect x="16" y="16" width="6" height="6" rx="1.5"/><path d="M8 12h4M16 5h-2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 5 5v1"/></symbol>
+    <symbol id="checklist" viewBox="0 0 24 24"><path d="m3 6 2 2 3-4m-5 9 2 2 3-4M12 6h9m-9 7h9M4 20h17"/></symbol>
+    <symbol id="loop" viewBox="0 0 24 24"><path d="M20 9a8 8 0 0 0-14-4L3 8m0-5v5h5m-4 7a8 8 0 0 0 14 4l3-3m0 5v-5h-5"/></symbol>
+    <symbol id="design" viewBox="0 0 24 24"><path d="m4 16 12-12a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1 1-5Zm10-10 4 4M3 21h18"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="2.5"/></symbol>
+    <symbol id="note" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5V3Zm9 0v5h5M8 12h8m-8 4h6"/></symbol>
+  </svg>
+  <header class="toolbar frame">
+    <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#network"/></svg></span>工作流指南</div>
+    <nav aria-label="页面导航">
+      <div class="nav-links"><a href="#skill-modes">场景路由</a><a href="#architecture">运行架构</a><a href="#controller-logic">调度与判定</a><a href="#document-flow">文档流转</a><a href="#usage">使用流程</a><a href="#practices">最佳实践</a><a href="#outputs">产物与目录</a><a href="#documents">相关文档</a></div>
+    </nav>
+  </header>
+  <main class="frame">
+    <header class="hero">
+      <div><h1>前端设计工作流</h1><p>按场景路由需求拆分、纯 UI/UX 设计、独立视觉/代码/QA 审查与有界多轮迭代闭环。</p></div>
+      <div class="metrics" aria-label="架构摘要">
+        <div class="metric"><b>4</b><span>个使用场景</span><svg class="icon" aria-hidden="true"><use href="#layers"/></svg></div>
+        <div class="metric"><b>5</b><span>个专业角色</span><svg class="icon" aria-hidden="true"><use href="#people"/></svg></div>
+        <div class="metric"><b>5+1</b><span>类验收与代码审核</span><svg class="icon" aria-hidden="true"><use href="#checklist"/></svg></div>
+      </div>
+    </header>
+    <div class="rows">
+      <div class="guide">
+        <section class="card" id="skill-modes" aria-labelledby="skill-modes-title">
+          <header class="card-head">
+            <h2 id="skill-modes-title">Skill 四场景按需路由</h2>
+            <a class="source-link" href="skills/frontend-design-workflow/SKILL.md">查看 SKILL.md</a>
+          </header>
+          <div class="practice-grid">
+            <article class="practice">
+              <h3>1. 需求拆分 <code>plan</code></h3>
+              <p>实测现状、采集改前 <code>baseline</code> 截图、拆可独立验收任务清单与 Brief。<strong>只读业务源码，不启动循环</strong>，归档于 <code>requirements/&lt;主题&gt;/</code>。</p>
+            </article>
+            <article class="practice">
+              <h3>2. 纯 UI/UX 设计 <code>design</code></h3>
+              <p>调度只读 <code>design_architect</code> 产出设计契约、验收条目、参考分析或独立原型。<strong>不改业务源码</strong>，后续可通过 <code>--design-dir</code> 直接衔接迭代。</p>
+            </article>
+            <article class="practice">
+              <h3>3. 独立审查 <code>review</code></h3>
+              <p>按需单跑视觉（<code>visual_reviewer</code>）、静态代码/diff（只读 <code>code_reviewer</code>）、功能 QA（<code>qa_reviewer</code>）或联合体检。<strong>只出证据与报告，不顺手改码</strong>。</p>
+            </article>
+            <article class="practice">
+              <h3>4. 完整迭代 <code>iterate</code></h3>
+              <p>由 <code>iterate.py</code> 冻结输入与基准，驱动多轮设计、实现与独立双审查，按固定条目收敛并保留每轮源码快照。</p>
+            </article>
+          </div>
+        </section>
+      </div>
+      <div class="top-row">
+        <section class="card" id="architecture" aria-labelledby="arch-title">
+          <header class="card-head"><h2 id="arch-title">一轮如何运行</h2>
+            <div class="switch" role="group" aria-label="查看不同轮次的流程">
+              <button type="button" data-mode="first" aria-pressed="true" aria-controls="flow">首轮</button>
+              <button type="button" data-mode="later" aria-pressed="false" aria-controls="flow">后续轮次</button>
+            </div>
+          </header>
+          <figure id="flow" aria-label="外层控制器与单轮主控的双向交接">
+            <div class="controller"><div class="controller-title"><svg class="icon" aria-hidden="true"><use href="#loop"/></svg><h3>外层控制器</h3></div><p><code>iterate.py</code> · 调度轮次与判定终态</p></div>
+            <div class="exchange"><span class="edge down" id="dispatch">下发需求与参考</span><span class="edge up">收回结果与证据</span></div>
+            <div class="host">
+              <div class="host-head"><div class="host-title"><svg class="icon" aria-hidden="true"><use href="#network"/></svg><h3>单轮主控</h3></div><p>按依赖分派任务，汇总本轮报告</p></div>
+              <div class="pipeline">
+                <div class="step plan"><svg class="icon" aria-hidden="true"><use id="plan-icon" href="#design"/></svg><div><h4 id="plan-title">设计师</h4><p id="plan-copy">结合需求、参考与 DESIGN.md，确定本周期采用的视觉原则。</p></div></div>
+                <div class="wire" aria-hidden="true"></div>
+                <div class="step build"><svg class="icon" aria-hidden="true"><use href="#code"/></svg><div><h4>实现者</h4><p id="build-copy">独占源码写入，先做核心页面。核对后扩展，交审前停写。</p></div></div>
+                <div class="fork" aria-hidden="true"><i class="arm"></i><i class="arm"></i></div>
+                <div class="reviews">
+                  <div class="role"><svg class="icon" aria-hidden="true"><use href="#eye"/></svg><div><h4>视觉审查者</h4><p>视觉、响应式与截图中的设计建议</p></div></div>
+                  <div class="role"><svg class="icon" aria-hidden="true"><use href="#shield"/></svg><div><h4>功能审查者</h4><p>构建、交互与可访问性</p></div></div>
+                </div>
+              </div>
+            </div>
+            <figcaption class="fig-note"><svg class="icon" aria-hidden="true"><use href="#note"/></svg><span id="round-note" aria-live="polite">主控在写代码前定好契约和验收场景。首次有效审查后，控制器锁定基准。</span></figcaption>
+            <p class="print-only">首轮选用 DESIGN.md 的相关原则，记录适用范围与例外。后续沿用冻结契约，集中修复已确认缺陷。两名审查者每轮核查同一版本。</p>
+          </figure>
+        </section>
+        <section class="card decision-card" id="decision" aria-labelledby="decision-title">
+          <header class="card-head"><h2 id="decision-title">何时结束迭代</h2></header>
+          <div class="decisions">
+            <div class="decision"><span class="round-icon"><svg class="icon" aria-hidden="true"><use href="#check"/></svg></span><div><h3>完成交付</h3><p>五类检查及全部条目通过，所有参考均已查看，开放缺陷和未决事项均已清零。</p></div></div>
+            <div class="decision"><span class="round-icon"><svg class="icon" aria-hidden="true"><use href="#loop"/></svg></span><div><h3>继续下一轮</h3><p>本轮结果有效且尚未满足交付条件，预算有余且未停滞。控制器把本轮结果交给下一轮主控。</p></div></div>
+            <div class="decision"><span class="round-icon"><svg class="icon" aria-hidden="true"><use href="#pause"/></svg></span><div><h3>停止并留档</h3><p>达到预算、超时、停滞或中断时保留已有记录。缺少关键输入、执行受阻或结果无效时，记录具体原因。</p></div></div>
+          </div>
+        </section>
+      </div>
+      <div class="bottom-row">
+        <section class="card baseline" aria-labelledby="baseline-title"><h2 id="baseline-title">跨轮沿用的判断依据</h2>
+          <dl>
+            <div><dt>设计原则与契约</dt><dd><code>DESIGN.md</code> 保存可复用的视觉方向。结合需求、硬性规则及参考用途，确定本周期的视觉依据。</dd></div>
+            <div><dt>固定验收条目</dt><dd>沿用每条验收条件的编号、描述、类别和优先级。每轮按本周期清单逐项给结论。</dd></div>
+            <div><dt>上一轮与历史最佳</dt><dd>用上一轮结果确定当前问题，用历史最佳轮次对照已通过条目和同场景截图。</dd></div>
+          </dl>
+        </section>
+        <section class="card evidence" id="evidence" aria-labelledby="evidence-title">
+          <header class="card-head"><h2 id="evidence-title">五类验收如何取证</h2></header>
+          <div class="check-group visual"><h3>视觉审查</h3><dl class="checks">
+            <div><dt>视觉</dt><dd>实看当前截图，对照参考与已有历史截图</dd></div><div><dt>响应式</dt><dd>在约定视口截图，核对布局、遮挡与溢出</dd></div>
+          </dl></div>
+          <div class="check-group"><h3>功能审查</h3><dl class="checks">
+            <div><dt>构建</dt><dd>保留命令、输出和退出码</dd></div><div><dt>交互</dt><dd>实际操作核心路径，记录预期与结果</dd></div><div><dt>基础可访问性</dt><dd>核查语义、键盘操作与焦点</dd></div>
+          </dl></div>
+          <section class="report-note" aria-labelledby="report-note-title">
+            <svg class="icon" aria-hidden="true"><use href="#note"/></svg>
+            <div><h3 id="report-note-title">视觉设计建议 · 每轮报告</h3>
+              <p>结合本轮需求、<code>DESIGN.md</code> 与冻结契约，从同一批截图指出值得改的地方，写清位置、依据和预期效果。违反固定条目的发现按缺陷处理，其余建议记入报告，供后续参考。</p>
+            </div>
+          </section>
+          <p class="rule">两名审查者只写证据与报告。独立浏览器环境可并行，共享标签页时串行。逐项记录通过、失败或未运行，失败关联缺陷与证据，未运行说明原因。</p>
+        </section>
+      </div>
+      <div class="guide">
+        <section class="card" id="controller-logic" aria-labelledby="controller-logic-title">
+          <header class="card-head">
+            <h2 id="controller-logic-title"><code>iterate.py</code> 如何调度和判定</h2>
+            <a class="source-link" href=".design-flow/iterate.py">查看控制器源码</a>
+          </header>
+          <p class="controller-intro">正式启动时，控制器取得运行锁，冻结需求、参考、单轮模板与结果格式，并保存起始源码快照。</p>
+          <ol class="ordered-steps schedule-steps" role="list" aria-label="控制器每轮的执行顺序">
+            <li><span class="round-icon" aria-hidden="true">1</span><div><h3>检查预算与基准</h3><p>检查是否还有轮次和总时间预算，核对冻结文件。本轮限时取单轮上限和剩余总时间中的较小值。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">2</span><div><h3>生成提示词并交接</h3><p>用模板生成 <code>prompt.txt</code>，带入冻结输入、轮号和上一轮结果。桌面模式交给当前聊天，CLI 模式启动一次 <code>codex exec</code>。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">3</span><div><h3>归档与校验</h3><p>本轮收尾时保存源码快照，校验结果字段、角色记录、验收条目和证据路径。视觉及响应式通过时须引用本轮截图。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">4</span><div><h3>更新记录与状态</h3><p>首个有效审查结果确立冻结的基准文档和验收定义。控制器更新最佳轮次与停滞计数，将状态和原因写入 <code>loop.json</code>，把各轮摘要写入 <code>history.md</code>。</p></div></li>
+          </ol>
+          <div class="control-details">
+            <section class="control-panel" aria-labelledby="progress-title">
+              <h3 id="progress-title">怎样算有进展</h3>
+              <p>首个有效审查轮成为比较基准。后续将失败和未运行都计入未通过项，按 <code>blocker</code>、<code>major</code>、<code>minor</code> 的顺序逐级比较，遇到第一个不同的计数时，以数量更少的一轮为优。</p>
+              <p>计数改善且历史最佳轮次的已通过条目全部保持通过，才更新 <code>best_round</code> 并清零停滞计数。其余有效审查轮将停滞计数加一。</p>
+              <p class="control-example">例如，三类未通过项从 <code>(0, 2, 1)</code> 降到 <code>(0, 1, 1)</code>，且历史最佳轮次的已通过项都保持通过，本轮就会成为最佳轮次。</p>
+            </section>
+            <section class="control-panel" aria-labelledby="control-exit-title">
+              <h3 id="control-exit-title">结果有效后，如何选择下一步</h3>
+              <dl class="control-rules">
+                <div><dt>完成 <code>completed</code></dt><dd>五类检查与全部验收项通过，全部参考均已审查，开放缺陷和未决事项为空。</dd></div>
+                <div><dt>停滞 <code>stalled</code></dt><dd>尚未完成，且连续未刷新最佳记录的轮次达到阈值。默认阈值为 2 轮。</dd></div>
+                <div><dt>预算耗尽 <code>budget_exhausted</code></dt><dd>尚未完成，且轮数或总时间用完。默认最多 6 轮、总调度预算 3 小时、单轮上限 60 分钟。</dd></div>
+                <div><dt>继续下一轮</dt><dd>有效审查后尚未完成，停滞计数和预算仍允许。下一轮会收到本轮结果与冻结基准。</dd></div>
+              </dl>
+            </section>
+          </div>
+          <div class="guide-subsection">
+            <p>缺少决策或环境受阻时，分别记录 <code>needs_input</code> 或 <code>blocked</code>。遇到超时、中断、进程失败、结果无效或冻结基准被改动，控制器结束运行并保留已有记录和原因。</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="guide">
+        <section class="card" id="document-flow" aria-labelledby="document-flow-title">
+          <header class="card-head"><h2 id="document-flow-title">文档如何在各轮流转</h2></header>
+          <figure aria-label="文档从启动冻结、角色交接到下一轮复用的流程">
+            <section class="doc-phase" aria-labelledby="doc-input-title">
+              <h3 id="doc-input-title">启动时冻结</h3>
+              <div class="doc-chain">
+                <div class="doc-node"><h4>原始输入</h4><p><code>brief.md</code>、<code>iteration.md</code>、<code>references.json</code> 和本地参考图、<code>iteration.schema.json</code>。</p></div>
+                <div class="doc-link">复制并记录哈希<span class="doc-wire" aria-hidden="true"></span></div>
+                <div class="doc-node doc-frozen"><h4><code>inputs/</code> 冻结副本</h4><p>本周期各轮共用同一份快照。控制器在轮次前后核对哈希。</p></div>
+                <div class="doc-link">展开单轮模板<span class="doc-wire" aria-hidden="true"></span></div>
+                <div class="doc-node"><h4>每轮的 <code>prompt.txt</code></h4><p>填入冻结需求和参考的路径、运行目录、轮号，以及上一轮结果的路径。</p></div>
+              </div>
+            </section>
+
+            <section class="doc-phase" aria-labelledby="doc-dispatch-title">
+              <h3 id="doc-dispatch-title">主控按任务交给各角色</h3>
+              <div class="doc-node doc-host">
+                <h4>单轮主控</h4>
+                <p>桌面聊天通过 <code>desktop-handoff.json</code> 找到提示词。CLI 从标准输入接收提示词正文。主控读取仓库的 <code>AGENTS.md</code>，委派时注明文件路径、修改边界和完成条件。</p>
+              </div>
+              <div class="doc-link doc-down">首轮设计<span class="doc-wire" aria-hidden="true"></span></div>
+              <div class="doc-chain doc-design">
+                <div class="doc-node"><h4>设计师</h4><p>读取冻结需求、参考和仓库的 <code>DESIGN.md</code>（如有），决定本周期采用的原则和例外。</p></div>
+                <div class="doc-link">回传设计方案<span class="doc-wire" aria-hidden="true"></span></div>
+                <div class="doc-node doc-frozen">
+                  <h4>主控写入周期目录</h4>
+                  <p><code>design-contract.md</code> 记录设计方案，<code>acceptance.md</code> 列出验收条件，<code>reference-analysis.md</code> 记录参考用途。</p>
+                  <p>首个有效审查后冻结这三份文档及验收定义，后续轮次直接读取。</p>
+                </div>
+              </div>
+              <div class="doc-link doc-down">派发基准和当轮范围<span class="doc-wire" aria-hidden="true"></span></div>
+              <div class="doc-chain doc-execution">
+                <div class="doc-node">
+                  <h4>实现者</h4>
+                  <p>读取冻结需求和参考、设计契约、验收条目、<code>AGENTS.md</code>，按本轮 <code>tasks.md</code> 实施。</p>
+                </div>
+                <div class="doc-link">停写后分别交审<span class="doc-wire" aria-hidden="true"></span></div>
+                <div class="doc-reviews" role="group" aria-label="审查同一份实现的两个角色">
+                  <div class="doc-node doc-visual"><h4>视觉审查者</h4><p>读取冻结需求、契约、验收条目和 <code>DESIGN.md</code>（如有），对照参考与历史截图查看本轮页面。</p></div>
+                  <div class="doc-node"><h4>功能审查者</h4><p>读取冻结需求、契约和验收条目，按主控给出的版本、运行地址和验证命令检查。</p></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="doc-phase" aria-labelledby="doc-next-title">
+              <h3 id="doc-next-title">每轮产物如何进入下一轮</h3>
+              <div class="doc-chain">
+                <div class="doc-node">
+                  <h4>主控汇总当轮结果</h4>
+                  <p><code>round-report.md</code> 记录复核和视觉建议。主控同时提交结构化结果与证据路径，桌面模式使用 <code>desktop-result.json</code>。</p>
+                </div>
+                <div class="doc-link">校验并归档<span class="doc-wire" aria-hidden="true"></span></div>
+                <div class="doc-node">
+                  <h4>控制器更新周期记录</h4>
+                  <p>校验通过后，<code>result.json</code> 作为当轮正式记录。<code>history.md</code> 汇总各轮，<code>loop.json</code> 记录状态和最佳轮次。</p>
+                </div>
+                <div class="doc-link">继续时传结果路径<span class="doc-wire" aria-hidden="true"></span></div>
+                <div class="doc-node doc-frozen">
+                  <h4>下一轮主控重新派工</h4>
+                  <p>从新提示词打开上一轮 <code>result.json</code>，按路径查报告和证据。用上一轮的开放缺陷、最佳轮次的记录和冻结验收写新的 <code>tasks.md</code>。</p>
+                </div>
+              </div>
+            </section>
+          </figure>
+        </section>
+      </div>
+
+      <div class="guide">
+        <section class="card" id="usage" aria-labelledby="usage-title">
+          <header class="card-head"><h2 id="usage-title">从需求到正式运行</h2></header>
+          <ol class="ordered-steps" role="list">
+            <li><span class="round-icon" aria-hidden="true">1</span><div><h3>写明需求</h3><p>在 <code>.design-flow/brief.md</code> 写目标、改动边界、必须保留的行为和关键验收场景。首轮会在实现前把这些场景写成具体条目。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">2</span><div><h3>登记参考</h3><p>在 <code>references.json</code> 登记至少一份图片或 URL，注明目标区域和参考重点。按用途选用还原、灵感或竞品模式。</p></div></li>
+            <li><span class="round-icon" aria-hidden="true">3</span><div><h3>先预检再启动</h3><p>在 Git 仓库根目录检查 Python 3.11+、执行端的角色加载和浏览器能力。<code>--dry-run</code> 预览提示词，无需调用模型或生成运行目录。</p></div></li>
+          </ol>
+          <div class="mode-grid">
+            <article class="mode" aria-labelledby="desktop-title">
+              <h3 id="desktop-title">Codex 桌面聊天（默认）</h3>
+              <p>在项目聊天里请当前会话担任主控，先预检，通过后后台启动。主控逐轮读取 <code>desktop-handoff.json</code>，在本聊天委派子智能体，停写并完成审查后原子提交 <code>desktop-result.json</code>，跟进到终态。</p>
+              <div class="command-list">
+                <div class="command-row"><pre class="command"><code id="desktop-preflight">python3.12 .design-flow/iterate.py --dry-run</code></pre><button class="copy" type="button" data-copy="desktop-preflight" aria-label="复制桌面预检命令">复制</button></div>
+                <div class="command-row"><pre class="command"><code id="desktop-start">python3.12 .design-flow/iterate.py</code></pre><button class="copy" type="button" data-copy="desktop-start" aria-label="复制桌面启动命令">复制</button></div>
+              </div>
+              <p class="copy-status" role="status"></p>
+            </article>
+            <article class="mode" aria-labelledby="cli-title">
+              <h3 id="cli-title">命令行自动调度</h3>
+              <p>从终端独立执行时显式选择 <code>--executor cli</code>，并使用已登录且支持本项目角色的 Codex CLI。控制器每轮启动一次 <code>codex exec</code>，校验提交的结构化结果、存档并决定下一轮。</p>
+              <div class="command-list">
+                <div class="command-row"><pre class="command"><code id="cli-preflight">python3.12 .design-flow/iterate.py --executor cli --dry-run</code></pre><button class="copy" type="button" data-copy="cli-preflight" aria-label="复制 CLI 预检命令">复制</button></div>
+                <div class="command-row"><pre class="command"><code id="cli-start">python3.12 .design-flow/iterate.py --executor cli</code></pre><button class="copy" type="button" data-copy="cli-start" aria-label="复制 CLI 启动命令">复制</button></div>
+              </div>
+              <p class="copy-status" role="status"></p>
+            </article>
+          </div>
+          <div class="guide-subsection">
+            <h3>运行选项</h3>
+            <p>示例使用 Python 3.12 和默认输入路径。可换成本机的 Python 3.11+，用 <code>--brief</code>、<code>--references</code> 指定输入，用 <code>--design-dir</code> 继承纯设计产物，用 <code>--history</code> 引用旧周期，或基于 <a href=".design-flow/browser-check.example.mjs"><code>browser-check.example.mjs</code></a> 通过 <code>--browser-check</code> 运行采证脚本。</p>
+            <p>默认每轮最多安排 3 个重点缺陷。预算及参数见 <a href="README.md">README.md</a>。旧单次入口见 <a href="SINGLE_RUN_GUIDE.md">SINGLE_RUN_GUIDE.md</a>。</p>
+          </div>
+        </section>
+
+        <section class="card" id="practices" aria-labelledby="practices-title">
+          <header class="card-head"><h2 id="practices-title">验收与迭代的最佳实践</h2></header>
+          <div class="practice-grid">
+            <article class="practice"><h3>先按影响范围选场景</h3><p>局部调整可只做目标页面和状态的定向验证。若走正式迭代，在需求里写清改动边界和必要回归。碰到共享样式或组件，再按影响面补代表性页面和状态。</p></article>
+            <article class="practice"><h3>把风格目标写成可观察条件</h3><p>把「更清爽」拆为标题与次级信息的层级、同类间距、重点色主次等。写明适用区域、视口和状态，让设计与验收都能对照同一目标。</p></article>
+            <article class="practice"><h3>复用当轮证据，集中验证</h3><p>重点复验本轮修改与未通过项。同一截图或浏览器操作可支撑多个条目，只要实际覆盖对应条件。对比截图时固定路由、视口、数据、字体和页面状态。</p></article>
+            <article class="practice"><h3>用固定基准判断进展</h3><p>报告记录仍未验证的条目和剩余问题。视觉建议供已安排的后续工作参考，轮次由固定验收决定。目标或验收边界发生变化时，更新需求并开启新周期。</p></article>
+          </div>
+        </section>
+      </div>
+
+      <div class="guide">
+        <section class="card" id="outputs" aria-labelledby="outputs-title">
+          <header class="card-head"><h2 id="outputs-title">从哪找产物，怎么用</h2></header>
+          <div class="output-grid">
+            <ol class="trail" aria-label="查看运行结果的顺序" role="list">
+              <li><h3>确认终态，定位最佳轮次</h3><p>打开启动时打印的周期目录。先读 <code>loop.json</code> 的 <code>status</code>、<code>reason</code> 和 <code>best_round</code>。例如最佳轮次为 2，就打开 <code>rounds/002/</code>；尚无最佳轮次时先查停止原因。</p></li>
+              <li><h3>按编号找报告和证据</h3><p>先看 <code>round-report.md</code> 的变化、剩余问题和设计建议，再用 <code>result.json</code> 找具体条目或缺陷及其路径。到 <code>evidence/</code> 打开截图、操作记录或构建日志。</p></li>
+              <li><h3>比较版本，准备下一次</h3><p>用 <code>history.md</code> 追踪每轮进展，用快照的 <code>manifest.json</code> 核对文件，按需从 <code>source/files/</code> 取回。工作区可能停在后续轮次。新需求可用 <code>--history</code> 引用旧记录，从当前源码启动新周期。</p></li>
+            </ol>
+            <div class="tree">
+              <code>.design-flow/iterations/&lt;运行 ID&gt;/</code>
+              <dl aria-label="正式迭代的输出目录结构">
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>loop.json</code></dt><dd>状态、原因和最佳轮次</dd>
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>history.md</code></dt><dd>跨轮变化摘要</dd>
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>inputs/</code></dt><dd>冻结的需求、参考与模板</dd>
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>design-contract.md</code></dt><dd>本周期设计契约</dd>
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>acceptance.md</code></dt><dd>验收条目与场景</dd>
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>reference-analysis.md</code></dt><dd>参考用途与取舍</dd>
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>criteria-baseline.json</code></dt><dd>控制器冻结的验收定义</dd>
+                <dt><code class="branch" aria-hidden="true">├─ </code><code>start-source/</code></dt><dd>启动前源码快照</dd>
+                <dt><code class="branch" aria-hidden="true">└─ </code><code>rounds/001/</code></dt><dd>轮次从 001 开始</dd>
+                <dt><code class="branch" aria-hidden="true">   ├─ </code><code>tasks.md</code></dt><dd>当轮修改范围与回归风险</dd>
+                <dt><code class="branch" aria-hidden="true">   ├─ </code><code>round-report.md</code></dt><dd>复核结论与设计建议</dd>
+                <dt><code class="branch" aria-hidden="true">   ├─ </code><code>result.json</code></dt><dd>条目、缺陷与证据路径</dd>
+                <dt><code class="branch" aria-hidden="true">   ├─ </code><code>prompt.txt</code></dt><dd>当轮主控提示词</dd>
+                <dt><code class="branch" aria-hidden="true">   ├─ </code><code>evidence/</code></dt><dd>浏览器、视觉、QA 等证据</dd>
+                <dt><code class="branch" aria-hidden="true">   └─ </code><code>source/</code></dt><dd>文件快照与清单</dd>
+              </dl>
+            </div>
+          </div>
+          <div class="guide-subsection">
+            <p>桌面模式的交接文件、CLI 的 <code>events.jsonl</code> 与 <code>stderr.log</code>，以及启用采证脚本时的 <code>browser-check.json</code> 都位于当轮目录。提前中断的运行可能只生成部分文件。</p>
+          </div>
+        </section>
+
+        <section class="card" id="documents" aria-labelledby="documents-title">
+          <header class="card-head"><h2 id="documents-title">相关文档与目录职责</h2></header>
+          <div class="docs-grid">
+            <div class="docs-group">
+              <h3>使用与协作</h3>
+              <dl>
+                <div><dt><a href="README.md"><code>README.md</code></a></dt><dd>持续迭代入口、参数、状态与浏览器采证。</dd></div>
+                <div><dt><a href="AGENTS.md"><code>AGENTS.md</code></a></dt><dd>角色协作、文件归属与验收规则。</dd></div>
+                <div><dt><a href="DESIGN.md"><code>DESIGN.md</code></a></dt><dd>跨周期复用的视觉原则，供首轮设计和每轮视觉审查使用。</dd></div>
+                <div><dt><a href=".design-flow/brief.md">需求模板</a> · <a href=".design-flow/references.example.json">参考示例</a></dt><dd>填写需求与参考清单时使用。</dd></div>
+                <div><dt><a href="README.md#退出码与测试">退出码与测试</a></dt><dd>离线测试命令与验证范围。</dd></div>
+                <div><dt><a href="SINGLE_RUN_GUIDE.md"><code>SINGLE_RUN_GUIDE.md</code></a></dt><dd>旧入口 <code>run.py</code> 的使用方式。</dd></div>
+              </dl>
+            </div>
+            <div class="docs-group">
+              <h3>执行与归档</h3>
+              <dl>
+                <div><dt><code>.design-flow/</code></dt><dd>需求、参考、<a href=".design-flow/iterate.py">控制器</a>、<a href=".design-flow/iteration.md">单轮模板</a>、<a href=".design-flow/iteration.schema.json">结果格式</a>与<a href=".design-flow/source_snapshot.py">快照工具</a>。</dd></div>
+                <div><dt><a href="skills/frontend-design-workflow/SKILL.md"><code>skills/frontend-design-workflow/</code></a></dt><dd>多场景自包含 Skill 包，含四场景规程、自动同步角色规范、Diff 上下文采集与一键装配脚本。</dd></div>
+                <div><dt><code>.codex/agents/</code></dt><dd>五个专业角色（含只读 <code>design_architect</code> 与静态代码审核 <code>code_reviewer</code>），配合 <a href=".codex/config.toml"><code>.codex/config.toml</code></a> 使用。</dd></div>
+                <div><dt><code>.design-flow/iterations/</code></dt><dd>持续迭代的正式记录，由控制器管理。</dd></div>
+                <div><dt><code>.design-flow/reviews/</code></dt><dd>可选的主题复核归档，可链接正式运行及证据。</dd></div>
+                <div><dt><code>.design-flow/runs/</code></dt><dd>旧单次入口的运行记录。</dd></div>
+              </dl>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script>
+    const rounds = {
+      first: {
+        dispatch: '下发需求与参考', icon: '#design', plan: '设计师',
+        planCopy: '结合需求、参考与 DESIGN.md，确定本周期采用的视觉原则。',
+        buildCopy: '独占源码写入，先做核心页面。核对后扩展，交审前停写。',
+        note: '主控在写代码前定好契约和验收场景。首次有效审查后，控制器锁定基准。'
+      },
+      later: {
+        dispatch: '下发基准与历史结果', icon: '#checklist', plan: '主控选题',
+        planCopy: '对照历史最佳记录，按优先级选择开放缺陷。',
+        buildCopy: '按缺陷编号集中修复。停写后交付同一版本复查。',
+        note: '视觉审查者每轮读取 DESIGN.md 与本轮需求，沿用冻结契约的原则。控制器依据验收结果调度。'
+      }
+    };
+    const buttons = document.querySelectorAll('[data-mode]');
+    function showRound(mode) {
+      const round = rounds[mode];
+      buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+      document.getElementById('dispatch').textContent = round.dispatch;
+      document.getElementById('plan-icon').setAttribute('href', round.icon);
+      document.getElementById('plan-title').textContent = round.plan;
+      document.getElementById('plan-copy').textContent = round.planCopy;
+      document.getElementById('build-copy').textContent = round.buildCopy;
+      document.getElementById('round-note').textContent = round.note;
+    }
+    buttons.forEach(button => button.addEventListener('click', () => showRound(button.dataset.mode)));
+    document.querySelectorAll('[data-copy]').forEach(button => {
+      button.addEventListener('click', async () => {
+        const command = document.getElementById(button.dataset.copy);
+        const status = button.closest('.mode').querySelector('.copy-status');
+        try {
+          await navigator.clipboard.writeText(command.textContent);
+          status.textContent = '命令已复制。';
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(command);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          status.textContent = '已选中命令，可手动复制。';
+        }
+      });
+    });
+  </script>
+</body>
+</html>
