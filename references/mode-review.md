@@ -18,7 +18,7 @@
 
 ### 1. 固定审查版本与证据目录
 1. 在业务项目根目录记录当前源码状态（`git rev-parse --short HEAD` 与 `git status -sb`，如非 Git 目录记录文件范围），确保所有审查针对同一份未变动的实现。
-2. 创建本轮证据目录：`reviews/<主题>/` 及对应子目录 `evidence/visual/`、`evidence/code/`、`evidence/qa/`。
+2. 创建本轮证据目录：`reviews/<主题>/` 及对应子目录 `evidence/visual/`、`evidence/code/`、`evidence/qa/`。审查依据的需求、设计说明或验收标准来自本地文件或飞书等在线文档时，按 [需求输入来源与快照规程](input-sources.md) 保存到 `reviews/<主题>/sources/`，报告中引用快照与原文链接。
 3. 若涉及浏览器审查（`visual` / `qa`），由主控统一协调开发服务启动、端口和浏览器访问权：有独立浏览器 context 时可并行，共享同一标签页时必须串行交接。
 
 ### 2. 按子模式执行独立审查

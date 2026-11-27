@@ -12,6 +12,7 @@
    ```
 3. **输入准备与场景衔接**：
    - 确保已有需求文件 `brief.md` 和 `references.json`（工作台模式在 `.design-flow/projects/<项目名>/` 下；单仓模式在 `.design-flow/` 下）。参考清单可以为空，为空时以需求、项目根目录 `DESIGN.md` 和既有页面的设计系统为视觉依据。
+   - 需求原文来自本地文档或飞书等在线文档时，先按 [需求输入来源与快照规程](input-sources.md) 落成快照。控制器只冻结 `brief.md`、`references.json` 与参考图片，实现和验收所需的需求必须写进 `brief.md` 正文并附快照路径与原文链接；在线文档中的设计图先下载为本地图片再登记为参考。
    - 如果此前已走过[需求拆分模式](mode-plan.md)或[纯 UI/UX 设计模式](mode-design.md)：
      - 将拆好的任务 `brief.md` 覆盖或通过 `--brief` 指定；
      - **直接传入 `--design-dir designs/<主题>`**：控制器会自动将 `design-contract.md`、`acceptance.md`（及 `reference-analysis.md`）复制到本周期根目录和 `inputs/design-seed/` 冻结；若三份基准文档齐全，首轮可直接复用既有设计进入实现与双审查，无需重复调用 `design_architect`；

@@ -39,9 +39,9 @@ description: >-
 
 各场景默认归档位置（相对于工作台下的 `.design-flow/projects/<项目名>/` 或单仓下的 `.design-flow/`）：
 
-- `plan`：`requirements/<主题>/`（含 `plan.md`、改前截图、`brief.md`、`references.json`）
-- `design`：`designs/<主题>/`（含 `design-contract.md`、`acceptance.md`、`reference-analysis.md`、可选 `prototype/`）
-- `review`：`reviews/<主题>/`（含 `review-report.md`、`evidence/{visual,code,qa}/`）
+- `plan`：`requirements/<主题>/`（含 `sources/`、`plan.md`、改前截图、`brief.md`、`references.json`）
+- `design`：`designs/<主题>/`（含 `sources/`、`design-contract.md`、`acceptance.md`、`reference-analysis.md`、可选 `prototype/`）
+- `review`：`reviews/<主题>/`（含 `sources/`、`review-report.md`、`evidence/{visual,code,qa}/`）
 - `iterate`：`iterations/<run_id>/`（由 `iterate.py` 创建与管理）
 
 ## 跨场景通用护栏
@@ -50,7 +50,8 @@ description: >-
 2. **角色隔离与零依赖降级**：子智能体职责边界、委派 5 要素与原生/通用子智能体降级策略见 [references/roles-and-handoff.md](references/roles-and-handoff.md)。
 3. **证据真实性**：实际打开浏览器、查看截图或执行命令后，才能声明通过；截图与日志必须真实非空。未运行或工具受阻的项目如实标为未验证/阻塞，不编造线程 ID、截图或日志。
 4. **产品语言表达**：需求清单、设计契约、验收条目与审查报告正文使用产品与设计语言；仅当技术事实改变用户可见行为、范围、依赖或验收条件时写入正文说明影响，其余工程细节留在交接与证据目录。
-5. **视觉依据**：设计或视觉审查时，优先遵循业务仓库根目录的 `DESIGN.md`；业务仓库没有 `DESIGN.md` 时，参考本 Skill 内置的 [references/visual-principles.md](references/visual-principles.md)。
+5. **输入来源可追溯**：需求、PRD 或设计说明来自本地 Markdown、飞书文档、其他在线文档或对话时，先按 [需求输入来源与快照规程](references/input-sources.md) 落成场景目录下的 `sources/` 快照并登记来源与版本，再开始拆分、设计或审查。
+6. **视觉依据**：设计或视觉审查时，优先遵循业务仓库根目录的 `DESIGN.md`；业务仓库没有 `DESIGN.md` 时，参考本 Skill 内置的 [references/visual-principles.md](references/visual-principles.md)。
 
 ## 新项目装配（可选）
 

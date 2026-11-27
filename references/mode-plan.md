@@ -5,7 +5,7 @@
 
 ## 输入与准备
 
-- 原始需求：PRD 文档、需求条目、用户反馈或口头描述。
+- 原始需求：PRD 文档、需求条目、用户反馈或口头描述，可以是本地 Markdown / PDF、飞书文档链接或对话内容。开始前按 [需求输入来源与快照规程](input-sources.md) 保存到 `requirements/<主题>/sources/` 并登记来源与版本。
 - 业务仓上下文：业务项目根目录下的 `AGENTS.md`、路由与现有页面结构、获准可用的测试/预览环境与样例数据。
 - 模板参照：[需求交付清单模板](../assets/templates/plan.md) 与 [任务 Brief 模板](../assets/templates/brief.md)。
 

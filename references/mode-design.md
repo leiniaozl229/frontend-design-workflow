@@ -5,7 +5,7 @@
 
 ## 输入与准备
 
-- 需求输入：用户需求描述、PRD，或来自需求拆分阶段的 `brief.md` 与 `plan.md`。
+- 需求输入：用户需求描述、PRD（本地文件或飞书等在线文档），或来自需求拆分阶段的 `brief.md` 与 `plan.md`。新的原始资料按 [需求输入来源与快照规程](input-sources.md) 保存到 `designs/<主题>/sources/`；已在需求拆分阶段快照的资料直接引用。
 - 参考资料（可选）：设计稿/线框图、风格参考、改前基线截图或竞品 URL。**没有 `references.json` 时也可直接基于需求和既有系统开展设计，不强制阻塞。**
 - 视觉原则：优先读取业务仓库根目录的 `DESIGN.md`；若不存在，则读取 [通用视觉设计原则](visual-principles.md)。
 - 角色调度：按 [角色协作与调度规程](roles-and-handoff.md) 优先调用 `design_architect`；无自定义角色时，拉起通用子智能体并注入 [design_architect 规程](roles/design_architect.md)。
