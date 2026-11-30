@@ -120,7 +120,7 @@ export interface DemoConfig {
   layout?: 'dock' | 'float'
   /** 停靠时的位置，默认 left。 */
   dock?: 'left' | 'right'
-  /** 侧栏展开宽度，默认 320，最小 240。 */
+  /** 侧栏展开宽度，默认 320，最小 240。用户在界面上拖动侧栏边缘调整后，以拖动的宽度为准。 */
   sidebarWidth?: number
   /** collapsed：默认收起为窄条；也可用 URL 参数 ?panel=1 / ?panel=0 控制。 */
   sidebar?: 'open' | 'collapsed'
@@ -148,12 +148,18 @@ export interface DemoController {
   play(): Promise<void>
   pause(): void
   step(): Promise<void>
+  /** 回退一步：恢复到干净状态后快速重放到上一步，不播放动画。`restart: 'reload'` 时会重载页面再快进。 */
+  stepBack(): void
   restart(options?: { autoplay?: boolean }): void
   setVariant(id: string): void
   setScenario(id: string): void
   /** 切换停靠侧栏 / 悬浮窗。 */
   setLayout(layout: 'dock' | 'float'): void
   readonly layout: 'dock' | 'float'
+  /** 设置侧栏展开宽度（像素），会限制在可调范围内，并按形态记住。 */
+  setSideWidth(width: number): void
+  /** 当前侧栏展开宽度。 */
+  readonly sideWidth: number
   /** 播放指定场景：当前场景未开始或已暂停时继续，否则从头播放。 */
   playScenario(id: string): void
   /** 播放关联到该任务的第一个场景。 */

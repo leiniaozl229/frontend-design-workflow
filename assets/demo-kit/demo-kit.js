@@ -48,6 +48,14 @@
     .side.right { right: 0; box-shadow: -1px 0 0 rgba(255,255,255,.06), -6px 0 20px rgba(10,10,40,.10); }
     .side.open { width: var(--side-width); max-width: 100vw; }
     .side:not(.open) { width: var(--rail-width); }
+    /* 拖拽边缘调整侧栏宽度 */
+    .resize { position: absolute; top: 0; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; }
+    .side.left .resize { right: -3px; }
+    .side.right .resize { left: -3px; }
+    .resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: 2px; background: rgba(124,124,255,.22); transition: background .15s ease; }
+    .resize:hover::after, .resize:focus-visible::after { background: var(--accent); }
+    .side:not(.open) .resize { display: none; }
+    .side.resizing, .side.resizing * { cursor: col-resize !important; user-select: none; }
     .side.open .rail, .side:not(.open) .full { display: none; }
     .layer.overlay .side.open { box-shadow: 0 0 0 100vmax rgba(12,13,32,.38); }
     .full { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -176,6 +184,7 @@
     play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2v11.6L15.8 10z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4h3.2v12H5.5zM11.3 4h3.2v12h-3.2z" fill="currentColor"/></svg>',
     step: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5v11l8-5.5z" fill="currentColor"/><path d="M13.6 4.5h2.1v11h-2.1z" fill="currentColor"/></svg>',
+    prev: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 4.5v11l-8-5.5z" fill="currentColor"/><path d="M4.3 4.5h2.1v11H4.3z" fill="currentColor"/></svg>',
     restart: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 11.2a5.6 5.6 0 1 0 1.6-5.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M5.2 2.8v3.8H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     popout: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9.5" y="9" width="6" height="5" rx="1" fill="currentColor"/></svg>',
     dock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4v12" stroke="currentColor" stroke-width="1.6"/></svg>',
@@ -346,8 +355,9 @@
             <div class="player"></div>
             <div class="search" hidden><input type="search" placeholder="筛选需求或场景" aria-label="筛选需求或场景"></div>
             <div class="list"></div>
-            <div class="foot">空格 播放 / 暂停 · → 单步 · R 重播</div>
+            <div class="foot">空格 播放 / 暂停 · → 单步 · ← 上一步 · R 重播</div>
           </div>
+          <div class="resize" role="separator" aria-orientation="vertical" aria-label="拖拽调整侧栏宽度" tabindex="-1"></div>
         </nav>
         <div class="caption" role="status" aria-live="polite"></div>
       </div>`
@@ -364,10 +374,34 @@
     const searchInput = search.querySelector('input')
     const list = root.querySelector('.list')
     const dock = config.dock === 'right' ? 'right' : 'left'
-    const sideWidth = Math.max(240, Number(config.sidebarWidth) || 320)
+    // 侧栏宽度：配置为默认值，用户拖拽调整后按形态分别记住，下次打开沿用。
+    const MIN_SIDE_WIDTH = 240
+    const uiState = () => { try { return JSON.parse(storeGet(UI_KEY) || 'null') } catch (_) { return null } }
+    const savedUi = uiState()
+    const configuredWidth = Math.max(MIN_SIDE_WIDTH, Number(config.sidebarWidth) || 320)
+    const savedWidths = {
+      dock: Number(savedUi && savedUi.dockWidth) || 0,
+      float: Number(savedUi && savedUi.floatWidth) || 0
+    }
+    let sideWidth = configuredWidth
+    function maxSideWidth () {
+      const minContent = config.minContentWidth != null ? Number(config.minContentWidth) : 1024
+      const limit = layout === 'float' ? global.innerWidth - 16 : global.innerWidth - minContent
+      return Math.max(MIN_SIDE_WIDTH, Math.min(limit, global.innerWidth - RAIL_WIDTH - 8))
+    }
+    // 停靠时限制在让出宽度后页面不少于 minContentWidth，悬浮窗不超过视口。
+    function setSideWidth (next) {
+      sideWidth = Math.round(Math.max(MIN_SIDE_WIDTH, Math.min(Number(next) || 0, maxSideWidth())))
+      savedWidths[layout] = sideWidth
+      layer.style.setProperty('--side-width', `${sideWidth}px`)
+    }
+    function adoptSideWidth () {
+      setSideWidth(savedWidths[layout] || configuredWidth)
+      placeFloat()
+      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+    }
     const overlaid = () => layer.classList.contains('overlay')
     side.classList.add(dock)
-    layer.style.setProperty('--side-width', `${sideWidth}px`)
     layer.style.setProperty('--rail-width', `${RAIL_WIDTH}px`)
     const spotlight = config.spotlight !== false
     if (!showUI) side.style.display = 'none'
@@ -388,15 +422,16 @@
       }
     }
     // 形态：dock 停靠在页面一侧并让出宽度；float 悬浮窗，可拖动，不影响页面宽度。
-    let uiStore = null
-    try { uiStore = JSON.parse(storeGet(UI_KEY) || 'null') } catch (_) { uiStore = null }
+    let uiStore = savedUi
     const layoutParam = params.get('layout')
     let layout = layoutParam === 'float' || layoutParam === 'dock' ? layoutParam
       : (uiStore && uiStore.layout) || (config.layout === 'float' ? 'float' : 'dock')
     let floatPos = uiStore && typeof uiStore.x === 'number' && typeof uiStore.y === 'number' ? { x: uiStore.x, y: uiStore.y } : null
     function saveUi () {
-      storeSet(UI_KEY, JSON.stringify({ layout, x: floatPos ? floatPos.x : null, y: floatPos ? floatPos.y : null }))
+      storeSet(UI_KEY, JSON.stringify({ layout, x: floatPos ? floatPos.x : null, y: floatPos ? floatPos.y : null,
+        dockWidth: savedWidths.dock || null, floatWidth: savedWidths.float || null }))
     }
+    adoptSideWidth()
     if (layoutParam === 'float' || layoutParam === 'dock') saveUi()
     let filter = ''
     let scrolledTo = ''
@@ -458,8 +493,60 @@
     head.addEventListener('pointerdown', startDrag)
     rail.addEventListener('pointerdown', startDrag)
 
+    // 拖拽边缘调整宽度。
+    const resizeHandle = root.querySelector('.resize')
+    resizeHandle.tabIndex = -1
+    function startResize (event) {
+      if (event.button !== 0 || !sideOpen) return
+      const startX = event.clientX
+      const startWidth = sideWidth
+      const sign = dock === 'right' ? -1 : 1
+      let moved = false
+      side.classList.add('resizing')
+      const move = e => {
+        const delta = (e.clientX - startX) * sign
+        if (Math.abs(delta) > 1) moved = true
+        setSideWidth(startWidth + delta)
+        applyOffset()
+        placeFloat()
+        placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      }
+      const up = () => {
+        side.classList.remove('resizing')
+        global.removeEventListener('pointermove', move, true)
+        global.removeEventListener('pointerup', up, true)
+        if (moved) saveUi()
+      }
+      global.addEventListener('pointermove', move, true)
+      global.addEventListener('pointerup', up, true)
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    resizeHandle.addEventListener('pointerdown', startResize)
+    resizeHandle.addEventListener('keydown', event => {
+      const step = event.shiftKey ? 64 : 16
+      const sign = dock === 'right' ? -1 : 1
+      let next = sideWidth
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') next += (event.key === 'ArrowRight' ? step : -step) * sign
+      else if (event.key === 'Home') next = MIN_SIDE_WIDTH
+      else if (event.key === 'End') next = maxSideWidth()
+      else return
+      event.preventDefault()
+      event.stopPropagation()
+      setSideWidth(next)
+      applyOffset()
+      placeFloat()
+      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      saveUi()
+    })
+    // 展开且宽度可调时才让手柄进入 Tab 顺序。
+    function syncResizeHandle () {
+      resizeHandle.tabIndex = sideOpen ? 0 : -1
+    }
+
     function setLayout (next) {
       layout = next === 'float' ? 'float' : 'dock'
+      adoptSideWidth()
       saveUi()
       render()
       placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
@@ -531,14 +618,16 @@
       const steps = stepsFor(state.scenario)
       const playing = state.status === 'playing'
       const disabled = !state.scenario
-      return [
-        makeButton({ html: ICONS.restart }, '重播（R）', () => restart(), b => { b.classList.add('icon'); b.disabled = disabled }),
-        makeButton({ html: playing ? ICONS.pause : ICONS.play },
+      return {
+        restart: makeButton({ html: ICONS.restart }, '重播（R）', () => restart(), b => { b.classList.add('icon'); b.disabled = disabled }),
+        back: makeButton({ html: ICONS.prev }, '上一步（←）', () => stepBack(),
+          b => { b.classList.add('icon'); b.disabled = disabled || busy || state.index <= 0 }),
+        play: makeButton({ html: playing ? ICONS.pause : ICONS.play },
           playing ? '暂停（空格）' : (state.status === 'done' ? '重播（空格）' : '播放（空格）'),
           () => (playing ? pause() : play()), b => { b.classList.add('play'); b.disabled = disabled }),
-        makeButton({ html: ICONS.step }, '单步（→）', () => step(),
+        step: makeButton({ html: ICONS.step }, '单步（→）', () => step(),
           b => { b.classList.add('icon'); b.disabled = disabled || busy || state.index >= steps.length })
-      ]
+      }
     }
 
     function counterText () {
@@ -555,12 +644,14 @@
         grip.title = '拖动移动位置'
         const counter = element('span', 'counter', counterText())
         counter.title = '已完成步数'
+        const controls = controlButtons()
         const start = element('div', 'rail-start')
-        start.append(grip, counter)
+        // 左侧：拖动、进度、重播、上一步；中间只放播放键，保证它在播放条正中；右侧：单步、展开。
+        start.append(grip, counter, controls.restart, controls.back)
         const buttons = element('div', 'rail-buttons')
-        buttons.append(...controlButtons())
+        buttons.append(controls.play)
         const end = element('div', 'rail-end')
-        end.append(element('div', 'rail-sep'),
+        end.append(controls.step, element('div', 'rail-sep'),
           makeButton({ html: ICONS.popout }, '展开演示面板', () => setOpen(true), b => b.classList.add('icon')))
         rail.append(start, buttons, end)
         return
@@ -568,7 +659,8 @@
       rail.appendChild(makeButton({ html: dock === 'left' ? ICONS.right : ICONS.left }, '展开演示侧栏', () => setOpen(true),
         b => b.classList.add('icon')))
       rail.appendChild(element('div', 'rail-sep'))
-      rail.append(...controlButtons(), element('span', 'counter', counterText()))
+      const docked = controlButtons()
+      rail.append(docked.restart, docked.back, docked.play, docked.step, element('span', 'counter', counterText()))
     }
 
     function renderHead () {
@@ -669,15 +761,16 @@
       if (state.status === 'error') line.classList.add('error')
       player.appendChild(line)
 
-      const controls = element('div', 'controls')
+      const controlsRow = element('div', 'controls')
       const buttons = element('div', 'buttons')
-      buttons.append(...controlButtons())
+      const controls = controlButtons()
+      buttons.append(controls.restart, controls.back, controls.play, controls.step)
       const counter = element('span', 'counter', counterText())
       counter.title = '已完成步数'
-      controls.append(counter, buttons, makeButton(`${state.speed}×`, '播放速度', () => {
+      controlsRow.append(counter, buttons, makeButton(`${state.speed}×`, '播放速度', () => {
         state.speed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length]; render()
       }, b => b.classList.add('speed')))
-      player.appendChild(controls)
+      player.appendChild(controlsRow)
     }
 
     function scenarioForTask (id) {
@@ -815,6 +908,7 @@
       side.classList.toggle('open', sideOpen)
       side.classList.toggle('float', layout === 'float')
       side.classList.toggle('playing', state.status === 'playing')
+      syncResizeHandle()
       if (showUI) {
         if (sideOpen) { renderHead(); renderPlayer(); renderList() } else renderRail()
       }
@@ -980,22 +1074,24 @@
       }
     }
 
-    async function runStep (stepItem, position, total, signal) {
+    async function runStep (stepItem, position, total, signal, fast) {
       const action = stepItem.action || (stepItem.target ? 'click' : 'caption')
-      const scaled = ms => ms / state.speed
+      // 回退时快速重放：保留动作与等待元素，压缩停顿、跳过高亮和说明。
+      const scaled = ms => (fast ? Math.min(ms / state.speed, 30) : ms / state.speed)
       if (action !== 'press' && TARGET_ACTIONS.has(action) && !stepItem.target) {
         throw new Error(`步骤 ${position}（${action}）缺少 target`)
       }
       let el = null
       if (stepItem.target && (TARGET_ACTIONS.has(action) || action === 'scroll' || action === 'caption')) {
         el = await waitForElement(stepItem.target, stepItem.timeout || 5000, signal)
-        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: fast ? 'auto' : 'smooth' })
         await sleep(scaled(260), signal)
-        highlight(el)
-      } else {
+        if (fast) clearHighlight()
+        else highlight(el)
+      } else if (!fast) {
         clearHighlight()
       }
-      showCaption(stepItem.caption, position, total, null, stepRef(stepItem))
+      if (!fast) showCaption(stepItem.caption, position, total, null, stepRef(stepItem))
       await sleep(scaled(stepItem.before != null ? stepItem.before : DEFAULT_BEFORE), signal)
 
       switch (action) {
@@ -1078,12 +1174,20 @@
       }
     }
 
+    // 回到干净状态：有 setup 时交给它重置，否则依赖步骤本身可重放。
+    async function resetScenario (signal) {
+      const scenario = state.scenario
+      if (!scenario) return
+      state.index = 0
+      if (typeof scenario.setup === 'function') await scenario.setup(context(null, signal))
+    }
+
     async function play () {
       if (destroyed || !state.scenario) return
       if (busy) {
-        // 暂停后当前步骤（或单步）仍在执行时，记下续播意图，不丢弃这次点击。
+        // 暂停后当前步骤（单步或回退）仍在执行时，记下续播意图，不丢弃这次点击。
         if (mode === 'play' && state.status === 'paused') { state.status = 'playing'; render() }
-        else if (mode === 'step') resumeAfter = true
+        else if (mode === 'step' || mode === 'rewind') resumeAfter = true
         return
       }
       if (state.status === 'done') { restart({ autoplay: true }); return }
@@ -1125,6 +1229,68 @@
         state.status = 'paused'
         render()
       }
+    }
+
+    function stepBack () {
+      if (destroyed || busy || !state.scenario) return
+      const steps = stepsFor(state.scenario)
+      if (state.index <= 0) return
+      let target = state.index - 1
+      while (target > 0 && chained(steps[target])) target--
+      if (overlaid()) sideOpen = false
+      if (restartMode === 'reload') {
+        // 整页状态无法撤销：重载后快进到目标步。
+        reload({ variant: state.variant, scenario: state.scenario.id, autoplay: false, speed: state.speed, rewindTo: target })
+        return
+      }
+      const mine = ++run
+      busy = true
+      mode = 'rewind'
+      resumeAfter = false
+      state.status = 'paused'
+      state.error = ''
+      render()
+      controller = new AbortController()
+      rewindRun(target, steps, mine, controller.signal)
+    }
+
+    // 从干净状态快速重放到第 target 步（不播放动画、不显示说明）。
+    async function rewindRun (target, steps, mine, signal) {
+      try {
+        await resetScenario(signal)
+        if (mine !== run) return
+        for (let i = 0; i < target; i++) {
+          await runStep(steps[i], i + 1, steps.length, signal, true)
+          if (mine !== run) return
+        }
+        state.index = target
+      } catch (error) {
+        if (error.name !== 'AbortError' && mine === run) fail(error)
+      } finally {
+        if (mine === run) {
+          busy = false
+          mode = null
+          controller = null
+          clearHighlight()
+          const resume = resumeAfter && state.status === 'paused'
+          resumeAfter = false
+          render()
+          if (resume) play()
+        }
+      }
+    }
+
+    // 重载后回到指定步骤。
+    function resumeRewind (target) {
+      const steps = stepsFor(state.scenario)
+      if (!steps.length || target <= 0) return
+      const mine = ++run
+      busy = true
+      mode = 'rewind'
+      state.status = 'paused'
+      render()
+      controller = new AbortController()
+      rewindRun(Math.min(target, steps.length), steps, mine, controller.signal)
     }
 
     async function step () {
@@ -1195,13 +1361,14 @@
       if (next.panel === undefined) next.panel = sideOpen
       const stored = storeSet(PENDING_KEY, JSON.stringify(next))
       const url = new URL(global.location.href)
-      for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel', 'layout']) url.searchParams.delete(key)
+      for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel', 'layout', 'rewind']) url.searchParams.delete(key)
       if (!stored) {
         // 无法使用 sessionStorage（如沙箱 iframe）时，把下一次的状态写进 URL。
         if (next.variant) url.searchParams.set('variant', next.variant)
         if (next.scenario) url.searchParams.set('scenario', next.scenario)
         if (next.autoplay) url.searchParams.set('autoplay', '1')
         if (next.speed && next.speed !== 1) url.searchParams.set('speed', String(next.speed))
+        if (next.rewindTo) url.searchParams.set('rewind', String(next.rewindTo))
         url.searchParams.set('panel', next.panel ? '1' : '0')
         if (layout === 'float') url.searchParams.set('layout', 'float')
       }
@@ -1300,9 +1467,11 @@
       }
       if (event.key === ' ') { event.preventDefault(); state.status === 'playing' ? pause() : play() }
       else if (event.key === 'ArrowRight') { event.preventDefault(); step() }
+      else if (event.key === 'ArrowLeft') { event.preventDefault(); stepBack() }
       else if (event.key === 'r' || event.key === 'R') { restart() }
     }
     function onResize () {
+      setSideWidth(sideWidth)
       applyOffset()
       placeFloat()
       placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
@@ -1323,11 +1492,21 @@
       play,
       pause,
       step,
+      stepBack,
       restart,
       setVariant,
       setScenario,
       setLayout,
       get layout () { return layout },
+      /** 设置侧栏宽度（像素），会限制在可调范围内；按当前形态记住。 */
+      setSideWidth (width) {
+        savedWidths[layout] = Number(width) || configuredWidth
+        setSideWidth(savedWidths[layout])
+        applyOffset()
+        saveUi()
+        placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      },
+      get sideWidth () { return sideWidth },
       playScenario,
       playTask,
       get plan () { return plan },
@@ -1352,8 +1531,10 @@
       if (destroyed) return
       ensureContainer()
       render()
+      const rewindTo = Number(params.get('rewind') || (pending && pending.rewindTo) || 0)
+      if (rewindTo > 0 && state.scenario) resumeRewind(rewindTo)
       const autoplay = params.get('autoplay') === '1' || (pending && pending.autoplay) || config.autoplay
-      if (autoplay && state.scenario) autoplayTimer = setTimeout(play, config.autoplayDelay != null ? config.autoplayDelay : 600)
+      if (rewindTo <= 0 && autoplay && state.scenario) autoplayTimer = setTimeout(play, config.autoplayDelay != null ? config.autoplayDelay : 600)
     }
     if (document.body) mount()
     else document.addEventListener('DOMContentLoaded', mount, { once: true })
@@ -1361,5 +1542,5 @@
     return api
   }
 
-  global.DemoKit = { createDemo, getVariant, version: '1.1.0' }
+  global.DemoKit = { createDemo, getVariant, version: '1.2.0' }
 })(typeof window !== 'undefined' ? window : globalThis)
