@@ -40,101 +40,128 @@
     .caption .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
     .caption .ref { padding: 1px 7px; border-radius: 999px; background: rgba(124,124,255,.28); color: #fff; font-size: 11px; }
 
-    /* 播放条 */
-    .bar { position: fixed; left: 50%; transform: translateX(-50%); width: min(1040px, calc(100vw - 24px));
-      padding: 8px 10px 8px; border-radius: 16px; background: rgba(23,24,47,.95); color: #ecebff; font-size: 13px;
-      box-shadow: 0 14px 40px rgba(10,10,40,.32); pointer-events: auto; transition: opacity .2s ease; }
-    .bar.bottom { bottom: 12px; }
-    .bar.top { top: 12px; }
-    .track { display: flex; gap: 2px; height: 4px; margin: 0 4px 8px; }
+    /* 侧栏：固定在页面一侧，页面整体让出宽度，不覆盖内容 */
+    .side { position: fixed; top: 0; bottom: 0; display: flex; flex-direction: column; pointer-events: auto;
+      background: var(--ink); color: #e6e6fa; font-size: 13px; line-height: 1.5; }
+    .side.left { left: 0; box-shadow: 1px 0 0 rgba(255,255,255,.06), 6px 0 20px rgba(10,10,40,.10); }
+    .side.right { right: 0; box-shadow: -1px 0 0 rgba(255,255,255,.06), -6px 0 20px rgba(10,10,40,.10); }
+    .side.open { width: var(--side-width); max-width: 100vw; }
+    .side:not(.open) { width: var(--rail-width); }
+    .side.open .rail, .side:not(.open) .full { display: none; }
+    .layer.overlay .side.open { box-shadow: 0 0 0 100vmax rgba(12,13,32,.38); }
+    .full { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
+    .rail .counter { min-width: 0; font-size: 11px; }
+    .rail-sep { width: 24px; height: 1px; background: var(--line); margin: 4px 0; }
+
+    .side-head { flex: none; padding: 14px 10px 12px 16px; border-bottom: 1px solid var(--line); }
+    .head-row { display: flex; align-items: flex-start; gap: 6px; }
+    .head-text { flex: 1; min-width: 0; }
+    .side-title { font-weight: 700; font-size: 15px; color: #fff; }
+    .side-sub { margin-top: 2px; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .variants { display: flex; flex-wrap: wrap; gap: 2px; margin: 12px 6px 0 0; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.07); }
+    .variants button { flex: 1 1 auto; padding: 5px 10px; color: var(--muted); }
+    .variants button[aria-pressed="true"] { background: rgba(124,124,255,.3); color: #fff; font-weight: 600;
+      box-shadow: inset 0 0 0 1px rgba(124,124,255,.45); }
+    .variant-summary { margin: 6px 6px 0 0; color: var(--muted); font-size: 12px; }
+
+    .player { flex: none; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
+    .player .section-title { align-items: center; padding-bottom: 6px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 7px; border-radius: 999px;
+      background: rgba(255,255,255,.08); color: var(--muted); font-size: 11px; font-weight: 500; letter-spacing: 0; line-height: 18px; }
+    .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .pill.playing { background: rgba(124,124,255,.2); color: #b9b9ff; }
+    .pill.paused { background: rgba(245,190,90,.14); color: #f2c46d; }
+    .pill.done { background: rgba(80,200,140,.14); color: #7ad7a6; }
+    .pill.error { background: rgba(255,110,120,.15); color: #ff9aa2; }
+    .now { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+    .now .chip { margin-top: 2px; }
+    .now-name { flex: 1; min-width: 0; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.45; overflow: hidden;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .track { display: flex; gap: 2px; height: 4px; margin: 10px 0 6px; }
+    .step-text { min-height: 18px; color: var(--muted); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .step-text.error { color: #ff9aa2; white-space: normal; word-break: break-all; }
     .seg { flex: 1; border-radius: 2px; background: rgba(255,255,255,.16); transition: background .2s ease; }
-    .seg.boundary { margin-left: 5px; }
+    .seg.boundary { margin-left: 4px; }
     .seg.in-task { background: rgba(124,124,255,.35); }
     .seg.done { background: var(--accent); }
     .seg.current { background: #fff; }
-    .bar.playing .seg.current { animation: pulse 1s ease-in-out infinite; }
+    .side.playing .seg.current { animation: pulse 1s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; } }
-    @media (prefers-reduced-motion: reduce) { .bar.playing .seg.current { animation: none; } .ring, .cursor, .dim { transition: opacity .2s ease; } }
-    .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .zone { display: flex; align-items: center; gap: 4px; min-width: 0; }
-    .info { flex: 1 1 auto; }
-    .title { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; padding-left: 4px; }
-    .now { flex: none; padding: 1px 8px; border-radius: 999px; background: rgba(124,124,255,.28); color: #fff; font-size: 12px; white-space: nowrap; }
-    .controls { flex: none; gap: 6px; }
-    .meta-zone { flex: none; justify-content: flex-end; }
-    .divider { flex: none; width: 1px; height: 20px; background: var(--line); }
-    button, select { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 9px;
+    @media (prefers-reduced-motion: reduce) { .side.playing .seg.current { animation: none; } .ring, .cursor, .dim { transition: opacity .2s ease; } }
+    .controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 8px; }
+    .controls .buttons { display: flex; align-items: center; gap: 10px; }
+    .controls .counter { justify-self: start; min-width: 0; text-align: left; }
+    .speed { justify-self: end; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted);
+      font-size: 12px; font-variant-numeric: tabular-nums; }
+    .speed:hover { color: #fff; }
+
+    button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 8px;
       padding: 6px 9px; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-    button:hover, select:hover { background: rgba(255,255,255,.1); }
-    button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button:hover { background: rgba(255,255,255,.08); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     button:disabled { opacity: .35; cursor: default; background: transparent; }
-    select { max-width: 200px; overflow: hidden; text-overflow: ellipsis; color: #fff; padding-right: 6px; }
-    .scenario-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255,255,255,.62); padding: 0 6px; }
-    option { color: #17182f; background: #fff; }
-    .icon { width: 34px; height: 34px; padding: 0; }
-    .play { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #fff; color: var(--ink); }
-    .play:hover { background: #e4e4ff; }
-    .play svg { width: 20px; height: 20px; }
-    .variants { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(255,255,255,.08); }
-    .variants button { padding: 5px 11px; color: var(--muted); }
-    .variants button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; }
-    .counter { min-width: 46px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .toggle-plan[aria-pressed="true"] { background: rgba(124,124,255,.3); color: #fff; }
-    .status { color: #ff9aa2; white-space: nowrap; }
-    .bar.collapsed { width: auto; padding: 4px; border-radius: 999px; left: auto; right: 12px; transform: none; }
-    .bar.collapsed .row { gap: 0; }
-    .yield { opacity: .14; }
-    .yield:hover { opacity: 1; }
+    .icon { width: 32px; height: 32px; padding: 0; flex: none; }
+    .play { width: 40px; height: 40px; padding: 0; flex: none; border-radius: 50%; background: var(--accent-strong); color: #fff;
+      box-shadow: 0 2px 10px rgba(91,91,214,.35); }
+    .play:hover { background: #6a6ae3; }
+    .counter { min-width: 40px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-    /* 需求面板 */
-    .panel { position: fixed; right: 12px; top: var(--top-space, 12px); bottom: var(--bottom-space, 12px);
-      width: min(360px, calc(100vw - 24px)); display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;
-      background: #fff; color: var(--ink-2); font-size: 13px; line-height: 1.55; border: 1px solid #e2e2f1;
-      box-shadow: 0 18px 48px rgba(20,20,60,.22); pointer-events: auto; transition: opacity .2s ease; }
-    .panel[hidden] { display: none; }
-    .panel-head { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 14px 14px 10px; border-bottom: 1px solid #eeeef7; }
-    .panel-head > div { flex: 1; min-width: 0; }
-    .panel-title { font-weight: 700; font-size: 15px; color: var(--ink); }
-    .panel-source { color: #7b7da5; font-size: 11px; word-break: break-all; margin-top: 2px; }
-    .panel-stats { color: #7b7da5; font-size: 12px; margin-top: 6px; }
-    .panel .close { color: #6b6d94; padding: 4px 8px; }
-    .panel .close:hover { background: #f0f0fa; }
-    .tasks { flex: 1; overflow: auto; padding: 8px 10px 12px; }
-    .task { border-radius: 12px; border: 1px solid #ececf6; background: #fff; margin-top: 8px; transition: border-color .2s ease, box-shadow .2s ease; }
-    .task.related { border-color: #d6d6f5; }
-    .task.active { border-color: var(--accent-strong); box-shadow: 0 0 0 3px rgba(91,91,214,.14); }
-    .task-head { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 4px; }
-    .task-toggle { flex: 1; min-width: 0; justify-content: flex-start; text-align: left; color: var(--ink); padding: 4px 6px; }
-    .task-toggle:hover, .task-play:hover { background: #f2f2fb; }
-    .task-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-    .chip { flex: none; padding: 0 7px; border-radius: 999px; background: var(--ink-2); color: #fff; font-size: 11px; font-weight: 650; line-height: 18px; }
-    .task.active .chip:first-child { background: var(--accent-strong); }
-    .state { flex: none; padding: 0 7px; border-radius: 999px; background: #f0f0f8; color: #55577f; font-size: 11px; line-height: 18px; }
-    .task-play { flex: none; width: 30px; height: 30px; padding: 0; color: var(--accent-strong); }
-    .task-play svg { width: 16px; height: 16px; }
-    .task-none { flex: none; color: #9a9cbd; font-size: 11px; padding-right: 6px; }
-    .task-body { padding: 0 14px 12px; }
-    .task-body dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
-    .task-body dt { color: #7b7da5; white-space: nowrap; }
-    .task-body dd { margin: 0; white-space: pre-line; }
-
-    @media (max-width: 720px) {
-      .title, .divider { display: none; }
-      .row { flex-wrap: wrap; row-gap: 6px; }
-      .info { flex-basis: 100%; }
-      .controls { order: 2; }
-      .variants { order: 1; }
-      .meta-zone { order: 3; margin-left: auto; }
-      .panel { left: 8px; right: 8px; width: auto; top: auto; height: min(52vh, calc(100vh - var(--bottom-space, 12px) - 20px)); }
-    }
+    .search { flex: none; padding: 10px 12px 2px; }
+    .search[hidden] { display: none; }
+    .search input { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; outline: none;
+      background: rgba(255,255,255,.06); color: #fff; font: inherit; }
+    .search input::placeholder { color: #7d7fa8; }
+    .list { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px 12px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+    .list::-webkit-scrollbar { width: 8px; }
+    .list::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(255,255,255,.18); }
+    .section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      color: #8d8fbb; font-size: 11px; font-weight: 600; letter-spacing: .06em; }
+    .section-title .count { font-weight: 400; letter-spacing: 0; }
+    .list > .section-title { padding: 12px 8px 2px; }
+    .task { margin-top: 8px; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.07); transition: background .2s ease, border-color .2s ease; }
+    .task.active { border-color: rgba(124,124,255,.75); background: rgba(124,124,255,.1); }
+    .task-head { width: 100%; justify-content: flex-start; align-items: flex-start; gap: 8px; padding: 9px 8px 9px 10px;
+      border-radius: 0; text-align: left; color: #fff; }
+    .task-head:hover { background: rgba(255,255,255,.05); }
+    .task-head > * { margin-top: 1px; }
+    .task-name { flex: 1; min-width: 0; overflow: hidden; white-space: normal; line-height: 1.4; font-weight: 600;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .chip { flex: none; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff;
+      font-size: 11px; font-weight: 650; line-height: 18px; }
+    .task.active .chip { background: var(--accent-strong); }
+    .state { flex: none; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; border-radius: 999px;
+      background: rgba(255,255,255,.08); color: var(--muted); font-size: 11px; line-height: 18px; }
+    .caret { flex: none; color: #7d7fa8; transition: transform .15s ease; }
+    .caret svg { width: 14px; height: 14px; margin-top: 2px; }
+    .task-head[aria-expanded="true"] .caret { transform: rotate(90deg); }
+    .task-body { padding: 0 12px 10px; color: #cfd0ee; font-size: 12px; }
+    .task-body dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+    .task-body dt { color: #8d8fbb; white-space: nowrap; }
+    .task-body dd { margin: 0; white-space: pre-line; word-break: break-word; }
+    .scens { list-style: none; margin: 0; padding: 4px; border-top: 1px solid rgba(255,255,255,.07); }
+    .list > .scens { border-top: 0; padding: 4px 0; }
+    .scen { width: 100%; justify-content: flex-start; align-items: flex-start; gap: 8px; padding: 5px 8px 5px 8px;
+      color: #c4c5e6; font-size: 12.5px; text-align: left; }
+    .scen svg { flex: none; width: 12px; height: 12px; margin-top: 3px; color: var(--accent); }
+    .scen-name { flex: 1; min-width: 0; white-space: normal; line-height: 1.45; }
+    .scen-steps { flex: none; color: #7d7fa8; font-size: 11px; line-height: 1.6; }
+    .scen.current { background: rgba(124,124,255,.24); color: #fff; }
+    .scen.current svg { color: #fff; }
+    .scen-none { padding: 7px 12px 8px; border-top: 1px solid rgba(255,255,255,.07); color: #7d7fa8; font-size: 12px; }
+    .empty { padding: 28px 8px; text-align: center; color: var(--muted); }
+    .foot { flex: none; padding: 8px 16px; border-top: 1px solid var(--line); color: #7d7fa8; font-size: 11px; }
   `
   const ICONS = {
     play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2v11.6L15.8 10z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4h3.2v12H5.5zM11.3 4h3.2v12h-3.2z" fill="currentColor"/></svg>',
     step: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5v11l8-5.5z" fill="currentColor"/><path d="M13.6 4.5h2.1v11h-2.1z" fill="currentColor"/></svg>',
     restart: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 11.2a5.6 5.6 0 1 0 1.6-5.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M5.2 2.8v3.8H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    playing: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5v5M8 4.5v11M12 6.5v7M16 8.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     list: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5h9M7.5 10h9M7.5 14.5h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4" cy="5.5" r="1.2" fill="currentColor"/><circle cx="4" cy="10" r="1.2" fill="currentColor"/><circle cx="4" cy="14.5" r="1.2" fill="currentColor"/></svg>',
-    minimize: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    left: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    right: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     demo: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 7.5v4.5l4-2.25z" fill="currentColor"/></svg>'
   }
   const CURSOR_SVG = '<svg viewBox="0 0 24 24"><path d="M4 2l15 9.5-6.6 1.4L16 21l-3 1.3-3.6-8.1L4 18z" fill="#fff" stroke="#1f2147" stroke-width="1.5" stroke-linejoin="round"/></svg>'
@@ -279,7 +306,8 @@
     }
     state.scenario = pickScenario(params.get('scenario') || (pending && pending.scenario))
 
-    // ---------- 浮层与工具栏 ----------
+    // ---------- 侧栏与浮层 ----------
+    const RAIL_WIDTH = 52
     const host = document.createElement('div')
     host.setAttribute('data-demo-kit', '')
     const root = host.attachShadow({ mode: 'open' })
@@ -289,27 +317,43 @@
         <div class="ring"></div>
         <div class="cursor">${CURSOR_SVG}</div>
         <div class="caption" role="status" aria-live="polite"></div>
-        <aside class="panel" aria-label="需求清单" hidden></aside>
-        <div class="bar" role="toolbar" aria-label="演示控制"></div>
+        <nav class="side" aria-label="演示控制">
+          <div class="rail"></div>
+          <div class="full">
+            <div class="side-head"></div>
+            <div class="player"></div>
+            <div class="search" hidden><input type="search" placeholder="筛选需求或场景" aria-label="筛选需求或场景"></div>
+            <div class="list"></div>
+            <div class="foot">空格 播放 / 暂停 · → 单步 · R 重播</div>
+          </div>
+        </nav>
       </div>`
     const ring = root.querySelector('.ring')
     const dim = root.querySelector('.dim')
     const cursor = root.querySelector('.cursor')
     const caption = root.querySelector('.caption')
-    const bar = root.querySelector('.bar')
-    const panel = root.querySelector('.panel')
     const layer = root.querySelector('.layer')
-    const barPosition = config.toolbarPosition === 'top' ? 'top' : 'bottom'
-    bar.classList.add(barPosition)
+    const side = root.querySelector('.side')
+    const rail = root.querySelector('.rail')
+    const head = root.querySelector('.side-head')
+    const player = root.querySelector('.player')
+    const search = root.querySelector('.search')
+    const searchInput = search.querySelector('input')
+    const list = root.querySelector('.list')
+    const dock = config.dock === 'right' ? 'right' : 'left'
+    const sideWidth = Math.max(240, Number(config.sidebarWidth) || 320)
+    side.classList.add(dock)
+    layer.style.setProperty('--side-width', `${sideWidth}px`)
+    layer.style.setProperty('--rail-width', `${RAIL_WIDTH}px`)
     const spotlight = config.spotlight !== false
-    if (!showUI) bar.style.display = 'none'
+    if (!showUI) side.style.display = 'none'
     const expanded = new Set()
     const plan = config.plan && Array.isArray(config.plan.tasks) ? config.plan : null
-    let panelOpen = false
-    if (plan && showUI) {
-      if (params.get('panel') === '1' || params.get('panel') === '0') panelOpen = params.get('panel') === '1'
-      else if (pending && typeof pending.panel === 'boolean') panelOpen = pending.panel
-      else panelOpen = config.planPanel === 'open'
+    let sideOpen = true
+    if (showUI) {
+      if (params.get('panel') === '1' || params.get('panel') === '0') sideOpen = params.get('panel') === '1'
+      else if (pending && typeof pending.panel === 'boolean') sideOpen = pending.panel
+      else sideOpen = config.sidebar !== 'collapsed'
     }
     if (plan) {
       const ids = new Set(plan.tasks.map(task => task.id))
@@ -319,7 +363,30 @@
         }
       }
     }
-    let collapsed = false
+    let filter = ''
+    let scrolledTo = ''
+    searchInput.addEventListener('input', () => { filter = searchInput.value; renderList() })
+
+    // 页面整体让出侧栏宽度；窄屏下展开的侧栏改为覆盖在页面上。
+    const offsetStyle = document.createElement('style')
+    offsetStyle.setAttribute('data-demo-kit-offset', '')
+    function applyOffset () {
+      if (destroyed) return
+      const narrow = global.innerWidth < sideWidth + 600
+      const width = !showUI || config.pushContent === false ? 0 : (sideOpen && !narrow ? sideWidth : RAIL_WIDTH)
+      const css = width
+        ? `html { margin-${dock}: ${width}px !important; width: auto !important; min-width: 0 !important; }`
+        : ''
+      if (offsetStyle.textContent !== css) offsetStyle.textContent = css
+      if (!offsetStyle.isConnected) (document.head || document.documentElement).appendChild(offsetStyle)
+      layer.classList.toggle('overlay', narrow && sideOpen && showUI)
+    }
+
+    function setOpen (open) {
+      sideOpen = open
+      render()
+      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+    }
 
     function currentStep () {
       const steps = stepsFor(state.scenario)
@@ -361,94 +428,62 @@
       el.addEventListener('click', onClick)
       return el
     }
+    function element (tag, className, text) {
+      const el = document.createElement(tag)
+      if (className) el.className = className
+      if (text != null) el.textContent = text
+      return el
+    }
 
-    function renderBar () {
+    const STATUS_TEXT = { idle: '未开始', playing: '播放中', paused: '已暂停', done: '已结束', error: '播放出错' }
+
+    function controlButtons () {
       const steps = stepsFor(state.scenario)
       const playing = state.status === 'playing'
-      const showProgress = state.status !== 'idle'
-      bar.classList.toggle('collapsed', collapsed)
-      bar.classList.toggle('playing', playing)
-      bar.innerHTML = ''
-      if (collapsed) {
-        const row = document.createElement('div')
-        row.className = 'row'
-        row.appendChild(makeButton({ html: ICONS.demo }, '展开演示控制', () => { collapsed = false; render() },
-          el => el.classList.add('icon')))
-        bar.appendChild(row)
-        return
-      }
+      const disabled = !state.scenario
+      return [
+        makeButton({ html: ICONS.restart }, '重播（R）', () => restart(), b => { b.classList.add('icon'); b.disabled = disabled }),
+        makeButton({ html: playing ? ICONS.pause : ICONS.play },
+          playing ? '暂停（空格）' : (state.status === 'done' ? '重播（空格）' : '播放（空格）'),
+          () => (playing ? pause() : play()), b => { b.classList.add('play'); b.disabled = disabled }),
+        makeButton({ html: ICONS.step }, '单步（→）', () => step(),
+          b => { b.classList.add('icon'); b.disabled = disabled || busy || state.index >= steps.length })
+      ]
+    }
 
-      if (steps.length) {
-        const track = document.createElement('div')
-        track.className = 'track'
-        track.setAttribute('role', 'progressbar')
-        track.setAttribute('aria-label', '演示进度')
-        track.setAttribute('aria-valuemin', '0')
-        track.setAttribute('aria-valuemax', String(steps.length))
-        track.setAttribute('aria-valuenow', String(Math.min(state.index, steps.length)))
-        const active = activeTask()
-        let previous
-        steps.forEach((item, i) => {
-          const seg = document.createElement('div')
-          seg.className = 'seg'
-          const task = stepTask(item)
-          if (i > 0 && task !== previous) seg.classList.add('boundary')
-          previous = task
-          if (i < state.index || state.status === 'done') seg.classList.add('done')
-          else if (i === state.index && showProgress) seg.classList.add('current')
-          else if (active && task === active) seg.classList.add('in-task')
-          seg.title = `步骤 ${i + 1}${task ? ` · ${task}` : ''}：${item.caption || item.action || ''}`
-          track.appendChild(seg)
-        })
-        bar.appendChild(track)
-      }
+    function counterText () {
+      const steps = stepsFor(state.scenario)
+      return steps.length ? `${Math.min(state.index, steps.length)} / ${steps.length}` : ''
+    }
 
-      const row = document.createElement('div')
-      row.className = 'row'
-      bar.appendChild(row)
-      const zone = (name) => { const el = document.createElement('div'); el.className = `zone ${name}`; row.appendChild(el); return el }
-      const divider = () => { const el = document.createElement('div'); el.className = 'divider'; row.appendChild(el) }
+    function renderRail () {
+      rail.innerHTML = ''
+      rail.appendChild(makeButton({ html: dock === 'left' ? ICONS.right : ICONS.left }, '展开演示侧栏', () => setOpen(true),
+        b => b.classList.add('icon')))
+      rail.appendChild(element('div', 'rail-sep'))
+      rail.append(...controlButtons(), element('span', 'counter', counterText()))
+    }
 
-      const info = zone('info')
-      if (config.title) {
-        const title = document.createElement('span')
-        title.className = 'title'
-        title.textContent = config.title
-        title.title = config.title
-        info.appendChild(title)
-      }
-      const list = scenariosFor(state.variant)
-      if (list.length === 1) {
-        const name = document.createElement('span')
-        name.className = 'scenario-name'
-        name.textContent = list[0].name || list[0].id
-        name.title = '演示场景'
-        info.appendChild(name)
-      } else if (list.length) {
-        const select = document.createElement('select')
-        select.title = '选择演示场景'
-        select.setAttribute('aria-label', '演示场景')
-        for (const item of list) {
-          const option = document.createElement('option')
-          option.value = item.id
-          option.textContent = item.name || item.id
-          option.selected = Boolean(state.scenario && item.id === state.scenario.id)
-          select.appendChild(option)
+    function renderHead () {
+      head.innerHTML = ''
+      const row = element('div', 'head-row')
+      const text = element('div', 'head-text')
+      text.appendChild(element('div', 'side-title', config.title || (plan && plan.title) || '功能演示'))
+      if (plan && (config.title || plan.source)) {
+        const file = plan.source ? String(plan.source).split(/[\\/]/).pop() : null
+        const parts = [config.title ? plan.title : null, file, plan.generated_at].filter(Boolean)
+        if (parts.length) {
+          const sub = element('div', 'side-sub', parts.join(' · '))
+          sub.title = [config.title ? plan.title : null, plan.source, plan.generated_at].filter(Boolean).join('\n')
+          text.appendChild(sub)
         }
-        select.addEventListener('change', () => setScenario(select.value))
-        info.appendChild(select)
       }
-      const nowTask = activeTask()
-      if (nowTask) {
-        const now = document.createElement('span')
-        now.className = 'now'
-        now.textContent = `正在演示 ${nowTask}`
-        info.appendChild(now)
-      }
-
+      row.appendChild(text)
+      row.appendChild(makeButton({ html: dock === 'left' ? ICONS.left : ICONS.right }, '收起演示侧栏', () => setOpen(false),
+        b => b.classList.add('icon')))
+      head.appendChild(row)
       if (variants.length > 1) {
-        const group = document.createElement('div')
-        group.className = 'variants'
+        const group = element('div', 'variants')
         group.setAttribute('role', 'group')
         group.setAttribute('aria-label', '方案')
         for (const item of variants) {
@@ -458,46 +493,79 @@
           el.setAttribute('aria-label', label)
           group.appendChild(el)
         }
-        row.appendChild(group)
+        head.appendChild(group)
+        const current = variants.find(item => item.id === state.variant)
+        if (current && current.summary) head.appendChild(element('div', 'variant-summary', current.summary))
+      }
+    }
+
+    function renderPlayer () {
+      player.innerHTML = ''
+      const steps = stepsFor(state.scenario)
+      const label = sectionTitle('当前场景', '')
+      if (state.scenario) {
+        label.lastChild.replaceWith(element('span', `pill ${state.status}`, STATUS_TEXT[state.status] || ''))
+      }
+      player.appendChild(label)
+
+      const now = element('div', 'now')
+      const nowTask = activeTask()
+      if (nowTask) now.appendChild(element('span', 'chip', nowTask))
+      const scenarioName = state.scenario ? String(state.scenario.name || state.scenario.id) : '当前方案没有演示场景'
+      const nowName = element('span', 'now-name', withoutTask(scenarioName, nowTask))
+      nowName.title = scenarioName
+      now.appendChild(nowName)
+      player.appendChild(now)
+      if (!state.scenario) return
+
+      if (steps.length) {
+        const track = element('div', 'track')
+        track.setAttribute('role', 'progressbar')
+        track.setAttribute('aria-label', '演示进度')
+        track.setAttribute('aria-valuemin', '0')
+        track.setAttribute('aria-valuemax', String(steps.length))
+        track.setAttribute('aria-valuenow', String(Math.min(state.index, steps.length)))
+        const showProgress = state.status !== 'idle'
+        let previous
+        steps.forEach((item, i) => {
+          const seg = element('div', 'seg')
+          const task = stepTask(item)
+          if (i > 0 && task !== previous) seg.classList.add('boundary')
+          previous = task
+          if (i < state.index || state.status === 'done') seg.classList.add('done')
+          else if (i === state.index && showProgress) seg.classList.add('current')
+          else if (nowTask && task === nowTask) seg.classList.add('in-task')
+          seg.title = `步骤 ${i + 1}${task ? ` · ${task}` : ''}：${item.caption || item.action || ''}`
+          track.appendChild(seg)
+        })
+        player.appendChild(track)
       }
 
-      if (list.length) {
-        divider()
-        const controls = zone('controls')
-        controls.appendChild(makeButton({ html: ICONS.restart }, '重播（R）', () => restart(), b => b.classList.add('icon')))
-        controls.appendChild(makeButton({ html: playing ? ICONS.pause : ICONS.play },
-          playing ? '暂停（空格）' : (state.status === 'done' ? '重播（空格）' : '播放（空格）'),
-          () => (playing ? pause() : play()), b => b.classList.add('play')))
-        controls.appendChild(makeButton({ html: ICONS.step }, '单步（→）', () => step(),
-          b => { b.classList.add('icon'); b.disabled = busy || state.index >= steps.length }))
-        divider()
+      // 当前步骤说明：未开始时提示步数，出错时显示原因。
+      const current = currentStep()
+      let text = ''
+      if (state.status === 'error') text = state.error
+      else if (state.status === 'done') text = '演示结束'
+      else if (state.status === 'idle' && state.index === 0) text = `共 ${steps.length} 步，点击播放开始`
+      else if (current) {
+        const n = Math.min(state.index, steps.length - 1) + 1
+        const prefix = state.status === 'paused' && !busy ? '下一步' : `步骤 ${n}`
+        text = `${prefix}：${current.caption || current.action || ''}`
       }
+      const line = element('div', 'step-text', text)
+      line.title = text
+      if (state.status === 'error') line.classList.add('error')
+      player.appendChild(line)
 
-      const meta = zone('meta-zone')
-      if (list.length) {
-        const counter = document.createElement('span')
-        counter.className = 'counter'
-        counter.textContent = `${Math.min(state.index, steps.length)} / ${steps.length}`
-        meta.appendChild(counter)
-        meta.appendChild(makeButton(`${state.speed}×`, '播放速度', () => {
-          state.speed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length]; renderBar()
-        }))
-      }
-      if (state.error) {
-        const status = document.createElement('span')
-        status.className = 'status'
-        status.textContent = '播放出错'
-        status.title = state.error
-        meta.appendChild(status)
-      }
-      if (plan) {
-        meta.appendChild(makeButton({ html: `${ICONS.list}<span>需求 ${plan.tasks.length}</span>` }, '显示 / 隐藏需求清单',
-          () => { panelOpen = !panelOpen; render() }, b => {
-            b.classList.add('toggle-plan')
-            b.setAttribute('aria-pressed', String(panelOpen))
-          }))
-      }
-      meta.appendChild(makeButton({ html: ICONS.minimize }, '收起演示控制', () => { collapsed = true; render() }, b => b.classList.add('icon')))
+      const controls = element('div', 'controls')
+      const buttons = element('div', 'buttons')
+      buttons.append(...controlButtons())
+      const counter = element('span', 'counter', counterText())
+      counter.title = '已完成步数'
+      controls.append(counter, buttons, makeButton(`${state.speed}×`, '播放速度', () => {
+        state.speed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length]; render()
+      }, b => b.classList.add('speed')))
+      player.appendChild(controls)
     }
 
     function scenarioForTask (id) {
@@ -509,121 +577,135 @@
       return text.split('\n')[0]
     }
 
-    function renderPanel () {
-      if (!plan) return
-      panel.hidden = !panelOpen || collapsed || !showUI
-      if (panel.hidden) return
-      const active = activeTask()
-      const related = new Set((state.scenario && state.scenario.tasks) || [])
-      const scrollTop = panel.querySelector('.tasks') ? panel.querySelector('.tasks').scrollTop : 0
-      panel.innerHTML = ''
-
-      const head = document.createElement('div')
-      head.className = 'panel-head'
-      const titles = document.createElement('div')
-      const title = document.createElement('div')
-      title.className = 'panel-title'
-      title.textContent = plan.title || '需求清单'
-      titles.appendChild(title)
-      if (plan.source) {
-        const source = document.createElement('div')
-        source.className = 'panel-source'
-        source.textContent = `来源：${plan.source}${plan.generated_at ? ` · ${plan.generated_at}` : ''}`
-        titles.appendChild(source)
-      }
-      const covered = plan.tasks.filter(task => scenarioForTask(task.id)).length
-      const stats = document.createElement('div')
-      stats.className = 'panel-stats'
-      stats.textContent = `${plan.tasks.length} 个任务 · 当前方案已演示 ${covered} 个`
-      titles.appendChild(stats)
-      head.append(titles, makeButton('×', '收起需求清单', () => { panelOpen = false; render() }, b => b.classList.add('close')))
-      panel.appendChild(head)
-
-      const body = document.createElement('div')
-      body.className = 'tasks'
-      panel.appendChild(body)
-      const fields = config.planFields || [['requirement', '需求与现状'], ['deliverable', '交付结果'], ['acceptance', '验收场景'], ['dependency', '前置依赖']]
-      let activeEl = null
-      for (const task of plan.tasks) {
-        const open = task.id === active || expanded.has(task.id)
-        const card = document.createElement('section')
-        card.className = 'task'
-        if (task.id === active) { card.classList.add('active'); activeEl = card }
-        else if (related.has(task.id)) card.classList.add('related')
-
-        const top = document.createElement('div')
-        top.className = 'task-head'
-        const toggle = makeButton('', open ? '收起详情' : '展开详情', () => {
-          if (expanded.has(task.id)) expanded.delete(task.id); else expanded.add(task.id)
-          renderPanel()
-        }, b => {
-          b.classList.add('task-toggle')
-          b.setAttribute('aria-expanded', String(open))
-          b.setAttribute('aria-label', `${task.id} ${taskName(task)}`)
-          const chip = document.createElement('span')
-          chip.className = 'chip'
-          chip.textContent = task.id
-          const name = document.createElement('span')
-          name.className = 'task-name'
-          name.textContent = taskName(task)
-          b.append(chip, name)
-        })
-        top.appendChild(toggle)
-        if (task.status) {
-          const status = document.createElement('span')
-          status.className = 'state'
-          status.textContent = task.status
-          top.appendChild(status)
-        }
-        const linked = scenarioForTask(task.id)
-        if (linked) {
-          top.appendChild(makeButton({ html: ICONS.play }, `播放「${linked.name || linked.id}」`, () => playTask(task.id),
-            b => b.classList.add('task-play')))
-        } else {
-          const none = document.createElement('span')
-          none.className = 'task-none'
-          none.textContent = '暂无演示'
-          none.title = '当前方案没有关联这个任务的演示场景'
-          top.appendChild(none)
-        }
-        card.appendChild(top)
-
-        if (open) {
-          const detail = document.createElement('div')
-          detail.className = 'task-body'
-          const dl = document.createElement('dl')
-          for (const [key, label] of fields) {
-            if (!task[key]) continue
-            const dt = document.createElement('dt')
-            dt.textContent = label
-            const dd = document.createElement('dd')
-            dd.textContent = task[key]
-            dl.append(dt, dd)
-          }
-          detail.appendChild(dl)
-          card.appendChild(detail)
-        }
-        body.appendChild(card)
-      }
-      body.scrollTop = scrollTop
-      if (activeEl && state.status === 'playing') activeEl.scrollIntoView({ block: 'nearest' })
+    // 场景名以任务编号开头时，在已显示该编号的位置省略它。
+    function withoutTask (name, taskId) {
+      name = String(name)
+      if (!taskId || !name.startsWith(taskId)) return name
+      return name.slice(taskId.length).replace(/^[\s·:：-]+/, '') || name
     }
 
-    // 记录播放条占用的高度，供需求面板和步骤说明避让。
-    function measure () {
-      const visibleBar = showUI && bar.style.display !== 'none' && bar.isConnected
-      const rect = visibleBar ? bar.getBoundingClientRect() : null
-      const space = rect && rect.height ? rect.height + 22 : 12
-      layer.style.setProperty('--bottom-space', `${barPosition === 'bottom' ? space : 12}px`)
-      layer.style.setProperty('--top-space', `${barPosition === 'top' ? space : 12}px`)
+    function scenarioRow (item, taskId) {
+      const name = String(item.name || item.id)
+      const shown = withoutTask(name, taskId)
+      const current = Boolean(state.scenario && state.scenario.id === item.id)
+      const playingNow = current && state.status === 'playing'
+      const li = element('li')
+      li.appendChild(makeButton('', `播放「${name}」`, () => playScenario(item.id), b => {
+        b.classList.add('scen')
+        if (current) { b.classList.add('current'); b.setAttribute('aria-current', 'true') }
+        b.dataset.scenario = item.id
+        b.innerHTML = playingNow ? ICONS.playing : ICONS.play
+        b.append(element('span', 'scen-name', shown), element('span', 'scen-steps', `${stepsFor(item).length} 步`))
+      }))
+      return li
+    }
+
+    function sectionTitle (title, count) {
+      const el = element('div', 'section-title')
+      el.append(element('span', null, title), element('span', 'count', count || ''))
+      return el
+    }
+
+    function matches (text, query) {
+      return String(text || '').toLowerCase().includes(query)
+    }
+
+    function renderList () {
+      const scrollTop = list.scrollTop
+      list.innerHTML = ''
+      const all = scenariosFor(state.variant)
+      const query = filter.trim().toLowerCase()
+      const scenarioMatch = item => !query || matches(item.name || item.id, query) || matches(item.id, query)
+      search.hidden = !((plan && plan.tasks.length > 6) || all.length > 8)
+      let shownCount = 0
+
+      if (plan) {
+        const covered = plan.tasks.filter(task => scenarioForTask(task.id)).length
+        list.appendChild(sectionTitle('需求与场景', `${plan.tasks.length} 个需求 · ${all.length} 个场景 · 已覆盖 ${covered} 个`))
+        const active = activeTask()
+        const fields = config.planFields || [['requirement', '需求与现状'], ['deliverable', '交付结果'], ['acceptance', '验收场景'], ['dependency', '前置依赖']]
+        for (const task of plan.tasks) {
+          const linked = all.filter(item => (item.tasks || []).includes(task.id))
+          const taskHit = !query || [task.id, taskName(task), task.status].some(value => matches(value, query))
+          const shownScenarios = taskHit ? linked : linked.filter(scenarioMatch)
+          if (!taskHit && !shownScenarios.length) continue
+          shownCount++
+          const open = expanded.has(task.id)
+          const card = element('section', 'task')
+          if (task.id === active) card.classList.add('active')
+          card.appendChild(makeButton('', open ? '收起需求详情' : '展开需求详情', () => {
+            if (expanded.has(task.id)) expanded.delete(task.id); else expanded.add(task.id)
+            renderList()
+          }, b => {
+            b.classList.add('task-head')
+            b.setAttribute('aria-expanded', String(open))
+            b.setAttribute('aria-label', `${task.id} ${taskName(task)}`)
+            const caret = element('span', 'caret')
+            caret.innerHTML = ICONS.right
+            const name = element('span', 'task-name', taskName(task))
+            name.title = taskName(task)
+            b.append(element('span', 'chip', task.id), name)
+            if (task.status) { const st = element('span', 'state', task.status); st.title = task.status; b.appendChild(st) }
+            b.appendChild(caret)
+          }))
+          if (open) {
+            const body = element('div', 'task-body')
+            const dl = element('dl')
+            for (const [key, label] of fields) {
+              if (!task[key]) continue
+              dl.append(element('dt', null, label), element('dd', null, task[key]))
+            }
+            body.appendChild(dl)
+            card.appendChild(body)
+          }
+          if (shownScenarios.length) {
+            const ul = element('ul', 'scens')
+            for (const item of shownScenarios) ul.appendChild(scenarioRow(item, task.id))
+            card.appendChild(ul)
+          } else {
+            card.appendChild(element('div', 'scen-none', '当前方案暂无演示'))
+          }
+          list.appendChild(card)
+        }
+        const taskIds = new Set(plan.tasks.map(task => task.id))
+        const others = all.filter(item => !(item.tasks || []).some(id => taskIds.has(id))).filter(scenarioMatch)
+        if (others.length) {
+          shownCount++
+          list.appendChild(sectionTitle('其他场景', `${others.length} 个`))
+          const ul = element('ul', 'scens')
+          for (const item of others) ul.appendChild(scenarioRow(item, null))
+          list.appendChild(ul)
+        }
+      } else {
+        const shown = all.filter(scenarioMatch)
+        shownCount = shown.length
+        if (shown.length) {
+          list.appendChild(sectionTitle('演示场景', `${all.length} 个`))
+          const ul = element('ul', 'scens')
+          for (const item of shown) ul.appendChild(scenarioRow(item, null))
+          list.appendChild(ul)
+        }
+      }
+      if (!shownCount) list.appendChild(element('div', 'empty', query ? '没有匹配的需求或场景' : '当前方案没有演示场景'))
+      list.scrollTop = scrollTop
+
+      // 播放的场景变化时，把它滚动到可见位置。
+      const key = state.scenario ? `${state.variant}/${state.scenario.id}` : ''
+      if (key && key !== scrolledTo) {
+        const row = list.querySelector('.scen.current')
+        if (row) { row.scrollIntoView({ block: 'nearest' }); scrolledTo = key }
+      }
     }
 
     function render () {
       ensureContainer()
       updateDataset()
-      renderBar()
-      renderPanel()
-      measure()
+      side.classList.toggle('open', sideOpen)
+      side.classList.toggle('playing', state.status === 'playing')
+      if (showUI) {
+        if (sideOpen) { renderHead(); renderPlayer(); renderList() } else renderRail()
+      }
+      applyOffset()
       listeners.forEach(fn => { try { fn(api) } catch (error) { console.error(error) } })
     }
 
@@ -654,7 +736,6 @@
         if (key !== lastKey) {
           lastKey = key
           applyRing(rect)
-          yieldTo(rect)
           placeCaption(rect)
         }
         frame = requestAnimationFrame(loop)
@@ -662,32 +743,16 @@
       loop()
     }
 
-    // 高亮元素被播放条或需求面板挡住时，让它们暂时变淡。
-    function yieldTo (rect) {
-      const result = [bar, panel].map(el => {
-        if (!rect || el.hidden || el.style.display === 'none') return false
-        const box = el.getBoundingClientRect()
-        return rect.right > box.left && rect.left < box.right && rect.bottom > box.top && rect.top < box.bottom
-      })
-      bar.classList.toggle('yield', result[0])
-      panel.classList.toggle('yield', result[1])
-    }
-
     function safeArea () {
       const vw = global.innerWidth
       const vh = global.innerHeight
       const area = { top: 8, bottom: vh - 8, left: 8, right: vw - 8 }
-      if (showUI && bar.style.display !== 'none' && !bar.classList.contains('yield')) {
-        const box = bar.getBoundingClientRect()
-        if (box.height) {
-          if (barPosition === 'bottom') area.bottom = Math.min(area.bottom, box.top - 10)
-          else area.top = Math.max(area.top, box.bottom + 10)
+      if (showUI && side.isConnected) {
+        const box = side.getBoundingClientRect()
+        if (box.width) {
+          if (dock === 'left') area.left = Math.max(area.left, box.right + 10)
+          else area.right = Math.min(area.right, box.left - 10)
         }
-      }
-      if (!panel.hidden && !panel.classList.contains('yield')) {
-        const box = panel.getBoundingClientRect()
-        if (box.left > vw / 2) area.right = Math.min(area.right, box.left - 10)
-        else if (box.top > vh / 3) area.bottom = Math.min(area.bottom, box.top - 10)
       }
       return area
     }
@@ -754,7 +819,6 @@
       ring.classList.remove('press')
       dim.classList.remove('on')
       cursor.classList.remove('on')
-      yieldTo(null)
     }
 
     function showCaption (text, position, total, label, ref) {
@@ -1010,7 +1074,7 @@
     }
 
     function reload (next) {
-      if (next.panel === undefined) next.panel = panelOpen
+      if (next.panel === undefined) next.panel = sideOpen
       const stored = storeSet(PENDING_KEY, JSON.stringify(next))
       const url = new URL(global.location.href)
       for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel']) url.searchParams.delete(key)
@@ -1020,7 +1084,7 @@
         if (next.scenario) url.searchParams.set('scenario', next.scenario)
         if (next.autoplay) url.searchParams.set('autoplay', '1')
         if (next.speed && next.speed !== 1) url.searchParams.set('speed', String(next.speed))
-        if (plan) url.searchParams.set('panel', next.panel ? '1' : '0')
+        url.searchParams.set('panel', next.panel ? '1' : '0')
       }
       if (url.href === global.location.href) global.location.reload()
       else global.location.replace(url.href)
@@ -1061,13 +1125,18 @@
       return (list.find(item => item.id === id) || list[0] || {}).id || null
     }
 
-    function playTask (taskId) {
-      const target = scenarioForTask(taskId)
+    function playScenario (id) {
+      const target = scenariosFor(state.variant).find(item => item.id === id)
       if (!target) return
-      if (state.scenario && target.id === state.scenario.id && state.status === 'idle') { play(); return }
+      if (state.scenario && target.id === state.scenario.id) {
+        if (state.status === 'idle' || state.status === 'paused') play()
+        else if (state.status !== 'playing') restart({ autoplay: true })
+        return
+      }
       stop()
-      if (restartMode === 'reload') {
-        reload({ variant: state.variant, scenario: target.id, autoplay: true, speed: state.speed, panel: panelOpen })
+      // 页面尚未被演示改动过（idle）时原地切换，否则按重播方式重置。
+      if (restartMode === 'reload' && state.status !== 'idle') {
+        reload({ variant: state.variant, scenario: target.id, autoplay: true, speed: state.speed })
         return
       }
       state.scenario = target
@@ -1075,6 +1144,11 @@
       state.status = 'idle'
       render()
       play()
+    }
+
+    function playTask (taskId) {
+      const target = scenarioForTask(taskId)
+      if (target) playScenario(target.id)
     }
 
     function setScenario (id) {
@@ -1110,7 +1184,7 @@
       else if (event.key === 'r' || event.key === 'R') { restart() }
     }
     function onResize () {
-      measure()
+      applyOffset()
       placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
     }
     global.addEventListener('pointerdown', onPointer, true)
@@ -1132,6 +1206,7 @@
       restart,
       setVariant,
       setScenario,
+      playScenario,
       playTask,
       get plan () { return plan },
       subscribe (fn) { listeners.add(fn); return () => listeners.delete(fn) },
@@ -1146,6 +1221,7 @@
         global.removeEventListener('resize', onResize)
         clearInterval(containerTimer)
         host.remove()
+        offsetStyle.remove()
         listeners.clear()
       }
     }
@@ -1163,5 +1239,5 @@
     return api
   }
 
-  global.DemoKit = { createDemo, getVariant, version: '1.0.0' }
+  global.DemoKit = { createDemo, getVariant, version: '1.1.0' }
 })(typeof window !== 'undefined' ? window : globalThis)

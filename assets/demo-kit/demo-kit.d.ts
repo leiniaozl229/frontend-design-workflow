@@ -1,7 +1,7 @@
 export interface DemoVariant {
   /** 稳定 ID，用于 URL 参数 ?variant= 与代码分支。 */
   id: string
-  /** 工具栏上显示的方案名。 */
+  /** 侧栏方案切换中显示的方案名。 */
   name?: string
   /** 一句话设计思路，鼠标悬停在方案按钮上时显示。 */
   summary?: string
@@ -67,7 +67,7 @@ export interface DemoScenario {
   name?: string
   /** 仅在这些方案中提供该场景，省略表示全部方案。 */
   variants?: string[]
-  /** 该场景演示的需求清单任务编号；需求面板据此提供「播放」入口。只关联一个任务时，各步骤默认标注该任务。 */
+  /** 该场景演示的需求清单任务编号；侧栏把场景列在这些任务下面。只关联一个任务时，各步骤默认标注该任务。 */
   tasks?: string[]
   /** 第一步之前执行，例如回到起始路由、重置 Mock 状态。 */
   setup?: (ctx: DemoContext) => unknown
@@ -97,11 +97,9 @@ export interface DemoPlan {
 
 export interface DemoConfig {
   title?: string
-  /** 需求清单；提供后工具栏出现「需求」按钮和需求面板。 */
+  /** 需求清单；提供后侧栏按需求列出场景，没有关联需求的场景归入「其他场景」。 */
   plan?: DemoPlan
-  /** open：默认展开需求面板；也可用 URL 参数 ?panel=1 / ?panel=0 控制。 */
-  planPanel?: 'open' | 'closed'
-  /** 面板中显示的任务字段及标签，默认需求与现状、交付结果、验收场景。 */
+  /** 展开需求详情时显示的字段及标签，默认需求与现状、交付结果、验收场景、前置依赖。 */
   planFields?: Array<[string, string]>
   variants: DemoVariant[]
   scenarios?: DemoScenario[]
@@ -116,9 +114,19 @@ export interface DemoConfig {
   autoplayDelay?: number
   /** 结束说明的停留时长，到时自动收起；0 表示一直显示。默认 3000ms。 */
   endDuration?: number
-  /** false 时不显示工具栏；也可用 URL 参数 ?demo-ui=0 隐藏。 */
+  /** false 时不显示侧栏；也可用 URL 参数 ?demo-ui=0 隐藏。 */
   toolbar?: boolean
-  /** 播放条位置，默认 bottom。 */
+  /** 侧栏位置，默认 left。 */
+  dock?: 'left' | 'right'
+  /** 侧栏展开宽度，默认 320，最小 240。 */
+  sidebarWidth?: number
+  /** collapsed：默认收起为窄条；也可用 URL 参数 ?panel=1 / ?panel=0 控制。 */
+  sidebar?: 'open' | 'collapsed'
+  /** 默认 true：页面整体让出侧栏宽度，不被覆盖。false 时侧栏覆盖在页面上。 */
+  pushContent?: boolean
+  /** @deprecated 1.1 起改为侧栏，此项不再生效。 */
+  planPanel?: 'open' | 'closed'
+  /** @deprecated 1.1 起改为侧栏，此项不再生效，使用 dock。 */
   toolbarPosition?: 'bottom' | 'top'
   /** false 时关闭高亮时的背景压暗。 */
   spotlight?: boolean
@@ -139,7 +147,9 @@ export interface DemoController {
   restart(options?: { autoplay?: boolean }): void
   setVariant(id: string): void
   setScenario(id: string): void
-  /** 播放关联到该任务的场景。 */
+  /** 播放指定场景：当前场景未开始或已暂停时继续，否则从头播放。 */
+  playScenario(id: string): void
+  /** 播放关联到该任务的第一个场景。 */
   playTask(taskId: string): void
   readonly plan: DemoPlan | null
   subscribe(listener: (demo: DemoController) => void): () => void

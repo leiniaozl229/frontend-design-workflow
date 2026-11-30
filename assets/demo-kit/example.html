@@ -64,9 +64,8 @@
     // 1. 先创建演示外壳，同步拿到当前方案，再渲染应用。
     const demo = DemoKit.createDemo({
       title: '智能体列表',
-      // 需求清单面板：任务来自 plan.md，场景与步骤通过 tasks / task 关联到任务
+      // 需求清单：任务来自 plan.md，侧栏把场景列在关联的任务下面；步骤用 task 标明所属任务
       plan: window.DEMO_PLAN,
-      planPanel: 'open',
       variants: [
         { id: 'cards', name: '方案 A · 卡片', summary: '卡片网格，突出头像与描述，适合数量少、需浏览的场景' },
         { id: 'table', name: '方案 B · 表格', summary: '紧凑表格，便于对比与批量操作，适合数量多的场景' }
@@ -99,7 +98,7 @@
           end: '可切换方案后重播对比。'
         },
         {
-          // 只在表格方案提供：卡片方案的场景列表里没有它，需求面板中 T3 显示「暂无演示」
+          // 只在表格方案提供：卡片方案下侧栏的 T3 显示「当前方案暂无演示」
           id: 'bulk-delete',
           name: '批量删除',
           tasks: ['T3'],
