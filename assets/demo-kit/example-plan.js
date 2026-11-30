@@ -1,7 +1,7 @@
 window.DEMO_PLAN = {
   "title": "需求交付清单 · demo-kit",
   "source": "example-plan.md",
-  "generated_at": "2026-11-27 16:22",
+  "generated_at": "2026-11-30 11:27",
   "tasks": [
     {
       "id": "T1",
@@ -27,7 +27,7 @@ window.DEMO_PLAN = {
       "deliverable": "表格方案支持勾选后批量删除",
       "dependency": "T1",
       "acceptance": "勾选多个智能体后删除，列表更新并提示",
-      "status": "待排期"
+      "status": "设计中"
     }
   ]
 };

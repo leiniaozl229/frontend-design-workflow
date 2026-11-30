@@ -69,6 +69,7 @@
     button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     button:disabled { opacity: .35; cursor: default; background: transparent; }
     select { max-width: 200px; overflow: hidden; text-overflow: ellipsis; color: #fff; padding-right: 6px; }
+    .scenario-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(255,255,255,.62); padding: 0 6px; }
     option { color: #17182f; background: #fff; }
     .icon { width: 34px; height: 34px; padding: 0; }
     .play { width: 40px; height: 40px; padding: 0; border-radius: 50%; background: #fff; color: var(--ink); }
@@ -261,6 +262,7 @@
     let resumeAfter = false
     let destroyed = false
     let autoplayTimer = 0
+    let captionTimer = 0
     let highlighted = null
     let frame = 0
 
@@ -416,7 +418,13 @@
         info.appendChild(title)
       }
       const list = scenariosFor(state.variant)
-      if (list.length) {
+      if (list.length === 1) {
+        const name = document.createElement('span')
+        name.className = 'scenario-name'
+        name.textContent = list[0].name || list[0].id
+        name.title = '演示场景'
+        info.appendChild(name)
+      } else if (list.length) {
         const select = document.createElement('select')
         select.title = '选择演示场景'
         select.setAttribute('aria-label', '演示场景')
@@ -750,6 +758,7 @@
     }
 
     function showCaption (text, position, total, label, ref) {
+      clearTimeout(captionTimer)
       ensureContainer()
       if (!text) { caption.classList.remove('on'); return }
       caption.innerHTML = ''
@@ -771,6 +780,7 @@
     }
 
     function hideOverlay () {
+      clearTimeout(captionTimer)
       clearHighlight()
       caption.classList.remove('on')
       cursor.classList.remove('on')
@@ -916,11 +926,7 @@
           state.index++
           render()
         }
-        if (state.index >= steps.length) {
-          state.status = 'done'
-          hideOverlay()
-          if (state.scenario.end) showCaption(state.scenario.end, steps.length, steps.length, '演示结束')
-        }
+        if (state.index >= steps.length) finish(steps)
       } catch (error) {
         if (error.name !== 'AbortError' && mine === run) fail(error)
       } finally {
@@ -961,11 +967,7 @@
           state.index++
           if (state.index < steps.length && chained(steps[state.index])) render()
         } while (state.index < steps.length && chained(steps[state.index]))
-        if (state.index >= steps.length) {
-          state.status = 'done'
-          hideOverlay()
-          if (state.scenario.end) showCaption(state.scenario.end, steps.length, steps.length, '演示结束')
-        }
+        if (state.index >= steps.length) finish(steps)
       } catch (error) {
         if (error.name !== 'AbortError' && mine === run) fail(error)
       } finally {
@@ -979,6 +981,15 @@
           if (resume) play()
         }
       }
+    }
+
+    function finish (steps) {
+      state.status = 'done'
+      hideOverlay()
+      if (!state.scenario.end) return
+      showCaption(state.scenario.end, steps.length, steps.length, '演示结束')
+      const hold = config.endDuration != null ? config.endDuration : 3000
+      if (hold > 0) captionTimer = setTimeout(() => caption.classList.remove('on'), hold)
     }
 
     function fail (error) {

@@ -114,6 +114,8 @@ export interface DemoConfig {
   navigate?: (to: unknown, ctx: DemoContext) => unknown
   autoplay?: boolean
   autoplayDelay?: number
+  /** 结束说明的停留时长，到时自动收起；0 表示一直显示。默认 3000ms。 */
+  endDuration?: number
   /** false 时不显示工具栏；也可用 URL 参数 ?demo-ui=0 隐藏。 */
   toolbar?: boolean
   /** 播放条位置，默认 bottom。 */

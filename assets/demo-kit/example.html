@@ -15,6 +15,10 @@
     .card { padding: 16px; border-radius: 12px; background: #fff; border: 1px solid #e4e4f2; }
     table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
     th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #ececf6; }
+    th:first-child, td:first-child { width: 44px; }
+    .bulk { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; color: #55577f; }
+    .danger { background: #fdecec; color: #b42318; }
+    .danger:disabled { opacity: .45; cursor: not-allowed; }
     *, *::before, *::after { box-sizing: border-box; }
     dialog { border: 0; border-radius: 16px; padding: 0; width: min(440px, calc(100vw - 32px)); color: inherit;
       box-shadow: 0 24px 64px rgba(20, 20, 60, .24); }
@@ -69,6 +73,18 @@
       ],
       scenarios: [
         {
+          id: 'browse',
+          name: '浏览列表',
+          tasks: ['T1'],
+          steps: [
+            { caption: '列表展示每个智能体的名称', action: 'caption', target: '#list', req: 'PRD 3.1' },
+            { caption: '每项都带一句描述，说明它的用途', action: 'caption', target: '[data-demo="agent-desc"]', req: 'PRD 3.1' },
+            { caption: '卡片方案：信息分块展示，适合浏览', action: 'caption', target: '.cards', variants: ['cards'] },
+            { caption: '表格方案：一行一项，便于横向对比', action: 'caption', target: 'table', variants: ['table'] }
+          ],
+          end: '切换方案后重播，对比两种展示方式。'
+        },
+        {
           id: 'create',
           name: '新建智能体',
           tasks: ['T1', 'T2'],
@@ -80,24 +96,67 @@
             { caption: '提示创建成功，新智能体出现在列表顶部', action: 'waitFor', target: '[data-demo="toast"]', task: 'T2', req: 'PRD 3.2' },
             { caption: '表格方案中，新行带「新建」标记', action: 'caption', target: '[data-demo="row-new"]', variants: ['table'], task: 'T2' }
           ],
-          end: '演示结束。可切换方案后重播对比。'
+          end: '可切换方案后重播对比。'
+        },
+        {
+          // 只在表格方案提供：卡片方案的场景列表里没有它，需求面板中 T3 显示「暂无演示」
+          id: 'bulk-delete',
+          name: '批量删除',
+          tasks: ['T3'],
+          variants: ['table'],
+          steps: [
+            { caption: '勾选第一个智能体', target: '[data-demo="row-check"]', req: 'PRD 3.4' },
+            { caption: '再勾选一个', target: 'tbody tr:nth-child(2) [data-demo="row-check"]' },
+            { caption: '点击「删除所选」', target: '[data-demo="bulk-delete"]' },
+            { caption: '提示删除成功，列表只剩未勾选的智能体', action: 'waitFor', target: '[data-demo="toast"]', req: 'PRD 3.4' }
+          ],
+          end: '卡片方案不提供批量操作，这是两个方案的关键差异。'
         }
       ]
     })
 
     // 2. 应用代码：按 demo.variant 渲染不同方案，共享数据与交互。
-    const agents = [{ name: '销售助理', desc: '跟进线索与报价' }, { name: '知识问答', desc: '基于企业文档回答问题' }]
+    let agents = [
+      { name: '销售助理', desc: '跟进线索与报价' },
+      { name: '知识问答', desc: '基于企业文档回答问题' },
+      { name: '数据分析', desc: '汇总报表并解读趋势' }
+    ]
+    const selected = new Set()
     const list = document.getElementById('list')
     const dialog = document.querySelector('[data-demo="dialog"]')
     function render(newName) {
       if (demo.variant === 'table') {
-        list.innerHTML = '<table><thead><tr><th>名称</th><th>描述</th></tr></thead><tbody>' +
-          agents.map(a => `<tr ${a.name === newName ? 'data-demo="row-new"' : ''}><td>${a.name}${a.name === newName ? ' · 新建' : ''}</td><td>${a.desc}</td></tr>`).join('') +
+        list.innerHTML = `<div class="bulk"><span>已选 ${selected.size} 个</span>` +
+          `<button class="danger" data-demo="bulk-delete" ${selected.size ? '' : 'disabled'}>删除所选</button></div>` +
+          '<table><thead><tr><th></th><th>名称</th><th>描述</th></tr></thead><tbody>' +
+          agents.map(a => `<tr ${a.name === newName ? 'data-demo="row-new"' : ''}>` +
+            `<td><input type="checkbox" data-demo="row-check" data-name="${a.name}" ${selected.has(a.name) ? 'checked' : ''} aria-label="选择${a.name}"></td>` +
+            `<td>${a.name}${a.name === newName ? ' · 新建' : ''}</td><td data-demo="agent-desc">${a.desc}</td></tr>`).join('') +
           '</tbody></table>'
       } else {
-        list.innerHTML = '<div class="cards">' + agents.map(a => `<div class="card"><strong>${a.name}</strong><div>${a.desc}</div></div>`).join('') + '</div>'
+        list.innerHTML = '<div class="cards">' + agents.map(a => `<div class="card"><strong>${a.name}</strong><div data-demo="agent-desc">${a.desc}</div></div>`).join('') + '</div>'
       }
     }
+    function showToast(text) {
+      const toast = Object.assign(document.createElement('div'), { className: 'toast', textContent: text })
+      toast.dataset.demo = 'toast'
+      document.body.appendChild(toast)
+      setTimeout(() => toast.remove(), 2500)
+    }
+    list.addEventListener('change', event => {
+      const name = event.target.dataset.name
+      if (!name) return
+      if (event.target.checked) selected.add(name); else selected.delete(name)
+      render()
+    })
+    list.addEventListener('click', event => {
+      if (!event.target.closest('[data-demo="bulk-delete"]')) return
+      const count = selected.size
+      agents = agents.filter(a => !selected.has(a.name))
+      selected.clear()
+      render()
+      showToast(`已删除 ${count} 个智能体`)
+    })
     const nameInput = document.querySelector('[data-demo="name"]')
     document.querySelector('[data-demo="create"]').addEventListener('click', () => {
       nameInput.value = ''
@@ -109,10 +168,7 @@
       if (dialog.returnValue !== 'save' || !name) return
       agents.unshift({ name, desc: '演示数据' })
       render(name)
-      const toast = Object.assign(document.createElement('div'), { className: 'toast', textContent: '创建成功' })
-      toast.dataset.demo = 'toast'
-      document.body.appendChild(toast)
-      setTimeout(() => toast.remove(), 2500)
+      showToast('创建成功')
     })
     render()
   </script>

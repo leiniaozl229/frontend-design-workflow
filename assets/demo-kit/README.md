@@ -4,7 +4,7 @@
 
 - `demo-kit.js`：加载后提供 `window.DemoKit`。
 - `demo-kit.d.ts`：TypeScript 类型。
-- `example.html`：可直接打开的示例，两个方案、一个场景，并关联示例需求清单 `example-plan.md`（`example-plan.js` 由脚本生成）。
+- `example.html`：可直接打开的示例，两个方案、三个场景（「浏览列表」「新建智能体」两个方案都有，「批量删除」只在表格方案提供），并关联示例需求清单 `example-plan.md`（`example-plan.js` 由脚本生成）。
 
 工作流规程见 [demo-prototype.md](../../references/demo-prototype.md)。
 
@@ -36,7 +36,7 @@ export const demo = window.DemoKit.createDemo({
         { caption: '保存', target: '[data-demo="agent-save"]' },
         { caption: '列表顶部出现新智能体', action: 'waitFor', target: '[data-demo="agent-row-new"]' }
       ],
-      end: '演示结束，可切换方案后重播对比。'
+      end: '可切换方案后重播对比。'
     }
   ]
 })
@@ -57,6 +57,14 @@ return demo.variant === 'table' ? <AgentTable /> : <AgentCards />
 ```
 
 5. 给场景中会操作或说明的元素加稳定标记 `data-demo="..."`，各方案使用相同的标记名。
+
+## 场景与需求任务
+
+- **方案（variant）**：同一需求的不同设计，工具栏中间切换，例如卡片 / 表格。
+- **场景（scenario）**：一段可播放的操作路径（入口 → 操作 → 结果），工具栏左侧选择。只有一个场景时显示为场景名，多个时显示为下拉框。
+- **任务（task）**：`plan.md` 中的需求条目，在需求面板中列出，用于核对覆盖情况。
+
+场景和任务是多对多关系：一个场景可以覆盖多个任务（示例中「新建智能体」覆盖 T1、T2），一个任务也可以有多个场景（T1 另有单独的「浏览列表」），还可能在当前方案下没有场景（示例的卡片方案中 T3 显示「暂无演示」）。需求面板里的「播放」是快捷入口，播放关联该任务的第一个场景，并从场景第一步开始。
 
 ## 关联需求清单（plan.md）
 
@@ -108,7 +116,7 @@ export const demo = window.DemoKit.createDemo({
 | `call` | 执行应用内逻辑，如切换 Mock 状态、模拟推送 | `run(ctx)` |
 | `caption`（无 target 时默认） | 只显示说明，可配合 `target` 高亮区域 | `caption` |
 
-通用字段：`chain`（与上一步连续执行，见下文）、`caption`（步骤说明）、`task` / `req`（需求来源标注）、`variants`（仅在这些方案执行）、`before` / `duration`（停顿时长）、`timeout`。场景可设 `tasks`（关联的任务编号）、`setup(ctx)`（首步前执行）、`variants`（仅在这些方案提供）和 `end`（结束说明）。
+通用字段：`chain`（与上一步连续执行，见下文）、`caption`（步骤说明）、`task` / `req`（需求来源标注）、`variants`（仅在这些方案执行）、`before` / `duration`（停顿时长）、`timeout`。场景可设 `tasks`（关联的任务编号）、`setup(ctx)`（首步前执行）、`variants`（仅在这些方案提供）和 `end`（结束说明，停留 `endDuration` 毫秒后自动收起，默认 3000，设为 0 则一直显示）。
 
 ## 行为约定
 
