@@ -9,6 +9,7 @@
   const SPEEDS = [0.5, 1, 1.5, 2]
   const PENDING_KEY = 'demo-kit:pending'
   const VARIANT_KEY = 'demo-kit:variant'
+  const UI_KEY = 'demo-kit:ui'
   const TARGET_ACTIONS = new Set(['click', 'fill', 'select', 'hover', 'press', 'focus', 'waitFor'])
   const DEFAULT_DURATION = { click: 700, fill: 500, select: 600, hover: 700, press: 500, focus: 400,
     waitFor: 500, scroll: 500, navigate: 700, call: 300, caption: 1400, wait: 0 }
@@ -53,6 +54,24 @@
     .rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
     .rail .counter { min-width: 0; font-size: 11px; }
     .rail-sep { width: 24px; height: 1px; background: var(--line); margin: 4px 0; }
+
+    /* 悬浮窗：可拖动，不让出页面宽度 */
+    .side.float { top: 0; left: 0; bottom: auto; right: auto; max-height: calc(100vh - 16px); border-radius: 14px; overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 18px 48px rgba(10,10,40,.38); transition: opacity .2s ease; }
+    .side.float.open { width: min(var(--side-width), calc(100vw - 16px)); }
+    .side.float:not(.open) { width: auto; border-radius: 999px; }
+    .side.float .rail { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; padding: 5px 8px; }
+    .rail-start, .rail-buttons, .rail-end { display: flex; align-items: center; gap: 4px; }
+    .rail-start { justify-self: start; gap: 8px; }
+    .rail-end { justify-self: end; }
+    .side.float .rail .counter { min-width: 32px; text-align: left; }
+    .side.float .rail-sep { width: 1px; height: 20px; margin: 0 2px; }
+    .side.float .side-head, .side.float .rail { cursor: grab; touch-action: none; user-select: none; }
+    .side.float.dragging, .side.float.dragging * { cursor: grabbing !important; }
+    .side.float.yield { opacity: .16; }
+    .side.float.yield:hover { opacity: 1; }
+    .grip { flex: none; display: flex; color: #6f7199; }
+    .grip svg { width: 14px; height: 14px; }
 
     .side-head { flex: none; padding: 14px 10px 12px 16px; border-bottom: 1px solid var(--line); }
     .head-row { display: flex; align-items: flex-start; gap: 6px; }
@@ -158,6 +177,10 @@
     pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 4h3.2v12H5.5zM11.3 4h3.2v12h-3.2z" fill="currentColor"/></svg>',
     step: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5v11l8-5.5z" fill="currentColor"/><path d="M13.6 4.5h2.1v11h-2.1z" fill="currentColor"/></svg>',
     restart: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 11.2a5.6 5.6 0 1 0 1.6-5.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M5.2 2.8v3.8H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    popout: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="9.5" y="9" width="6" height="5" rx="1" fill="currentColor"/></svg>',
+    dock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4v12" stroke="currentColor" stroke-width="1.6"/></svg>',
+    minus: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    grip: '<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor"><circle cx="7.5" cy="5" r="1.3"/><circle cx="12.5" cy="5" r="1.3"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="12.5" cy="10" r="1.3"/><circle cx="7.5" cy="15" r="1.3"/><circle cx="12.5" cy="15" r="1.3"/></g></svg>',
     playing: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5v5M8 4.5v11M12 6.5v7M16 8.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     list: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5h9M7.5 10h9M7.5 14.5h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4" cy="5.5" r="1.2" fill="currentColor"/><circle cx="4" cy="10" r="1.2" fill="currentColor"/><circle cx="4" cy="14.5" r="1.2" fill="currentColor"/></svg>',
     left: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -316,7 +339,6 @@
         <div class="dim"></div>
         <div class="ring"></div>
         <div class="cursor">${CURSOR_SVG}</div>
-        <div class="caption" role="status" aria-live="polite"></div>
         <nav class="side" aria-label="演示控制">
           <div class="rail"></div>
           <div class="full">
@@ -327,6 +349,7 @@
             <div class="foot">空格 播放 / 暂停 · → 单步 · R 重播</div>
           </div>
         </nav>
+        <div class="caption" role="status" aria-live="polite"></div>
       </div>`
     const ring = root.querySelector('.ring')
     const dim = root.querySelector('.dim')
@@ -342,6 +365,7 @@
     const list = root.querySelector('.list')
     const dock = config.dock === 'right' ? 'right' : 'left'
     const sideWidth = Math.max(240, Number(config.sidebarWidth) || 320)
+    const overlaid = () => layer.classList.contains('overlay')
     side.classList.add(dock)
     layer.style.setProperty('--side-width', `${sideWidth}px`)
     layer.style.setProperty('--rail-width', `${RAIL_WIDTH}px`)
@@ -363,23 +387,89 @@
         }
       }
     }
+    // 形态：dock 停靠在页面一侧并让出宽度；float 悬浮窗，可拖动，不影响页面宽度。
+    let uiStore = null
+    try { uiStore = JSON.parse(storeGet(UI_KEY) || 'null') } catch (_) { uiStore = null }
+    const layoutParam = params.get('layout')
+    let layout = layoutParam === 'float' || layoutParam === 'dock' ? layoutParam
+      : (uiStore && uiStore.layout) || (config.layout === 'float' ? 'float' : 'dock')
+    let floatPos = uiStore && typeof uiStore.x === 'number' && typeof uiStore.y === 'number' ? { x: uiStore.x, y: uiStore.y } : null
+    function saveUi () {
+      storeSet(UI_KEY, JSON.stringify({ layout, x: floatPos ? floatPos.x : null, y: floatPos ? floatPos.y : null }))
+    }
+    if (layoutParam === 'float' || layoutParam === 'dock') saveUi()
     let filter = ''
     let scrolledTo = ''
     searchInput.addEventListener('input', () => { filter = searchInput.value; renderList() })
 
-    // 页面整体让出侧栏宽度；窄屏下展开的侧栏改为覆盖在页面上。
+    // 页面整体让出侧栏宽度；剩余宽度不足 minContentWidth 时，展开的侧栏改为浮在页面上（抽屉），
+    // 避免应用被挤到比真实使用时窄得多的宽度。
     const offsetStyle = document.createElement('style')
     offsetStyle.setAttribute('data-demo-kit-offset', '')
     function applyOffset () {
       if (destroyed) return
-      const narrow = global.innerWidth < sideWidth + 600
-      const width = !showUI || config.pushContent === false ? 0 : (sideOpen && !narrow ? sideWidth : RAIL_WIDTH)
+      const minContent = config.minContentWidth != null ? Number(config.minContentWidth) : 1024
+      const narrow = global.innerWidth - sideWidth < minContent
+      const floating = layout === 'float'
+      const width = !showUI || floating || config.pushContent === false ? 0 : (sideOpen && !narrow ? sideWidth : RAIL_WIDTH)
       const css = width
         ? `html { margin-${dock}: ${width}px !important; width: auto !important; min-width: 0 !important; }`
         : ''
       if (offsetStyle.textContent !== css) offsetStyle.textContent = css
       if (!offsetStyle.isConnected) (document.head || document.documentElement).appendChild(offsetStyle)
-      layer.classList.toggle('overlay', narrow && sideOpen && showUI)
+      layer.classList.toggle('overlay', !floating && narrow && sideOpen && showUI)
+    }
+
+    // 悬浮窗位置：默认右上角；窗口尺寸变化或展开 / 收起时保持在可视区域内。
+    function placeFloat () {
+      if (layout !== 'float') { side.style.left = ''; side.style.top = ''; return }
+      const vw = global.innerWidth
+      const vh = global.innerHeight
+      if (!floatPos) floatPos = { x: vw - Math.min(sideWidth, vw - 16) - 16, y: 16 }
+      const x = Math.max(8, Math.min(floatPos.x, vw - side.offsetWidth - 8))
+      const y = Math.max(8, Math.min(floatPos.y, vh - side.offsetHeight - 8))
+      side.style.left = `${Math.round(x)}px`
+      side.style.top = `${Math.round(y)}px`
+    }
+
+    function startDrag (event) {
+      if (layout !== 'float' || event.button !== 0) return
+      if (event.composedPath().some(el => el.nodeType === 1 && /^(BUTTON|INPUT|A)$/.test(el.tagName))) return
+      const rect = side.getBoundingClientRect()
+      const dx = event.clientX - rect.left
+      const dy = event.clientY - rect.top
+      let moved = false
+      side.classList.add('dragging')
+      const move = e => { moved = true; floatPos = { x: e.clientX - dx, y: e.clientY - dy }; placeFloat() }
+      const up = () => {
+        side.classList.remove('dragging')
+        global.removeEventListener('pointermove', move, true)
+        global.removeEventListener('pointerup', up, true)
+        if (moved) {
+          const box = side.getBoundingClientRect()
+          floatPos = { x: box.left, y: box.top }
+          saveUi()
+        }
+      }
+      global.addEventListener('pointermove', move, true)
+      global.addEventListener('pointerup', up, true)
+      event.preventDefault()
+    }
+    head.addEventListener('pointerdown', startDrag)
+    rail.addEventListener('pointerdown', startDrag)
+
+    function setLayout (next) {
+      layout = next === 'float' ? 'float' : 'dock'
+      saveUi()
+      render()
+      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+    }
+
+    // 悬浮窗挡住演示目标时变淡，鼠标移上去恢复。
+    function yieldSide (rect) {
+      if (layout !== 'float' || !rect) { side.classList.remove('yield'); return }
+      const box = side.getBoundingClientRect()
+      side.classList.toggle('yield', rect.right > box.left && rect.left < box.right && rect.bottom > box.top && rect.top < box.bottom)
     }
 
     function setOpen (open) {
@@ -458,6 +548,23 @@
 
     function renderRail () {
       rail.innerHTML = ''
+      const floating = layout === 'float'
+      if (floating) {
+        const grip = element('span', 'grip')
+        grip.innerHTML = ICONS.grip
+        grip.title = '拖动移动位置'
+        const counter = element('span', 'counter', counterText())
+        counter.title = '已完成步数'
+        const start = element('div', 'rail-start')
+        start.append(grip, counter)
+        const buttons = element('div', 'rail-buttons')
+        buttons.append(...controlButtons())
+        const end = element('div', 'rail-end')
+        end.append(element('div', 'rail-sep'),
+          makeButton({ html: ICONS.popout }, '展开演示面板', () => setOpen(true), b => b.classList.add('icon')))
+        rail.append(start, buttons, end)
+        return
+      }
       rail.appendChild(makeButton({ html: dock === 'left' ? ICONS.right : ICONS.left }, '展开演示侧栏', () => setOpen(true),
         b => b.classList.add('icon')))
       rail.appendChild(element('div', 'rail-sep'))
@@ -479,8 +586,13 @@
         }
       }
       row.appendChild(text)
-      row.appendChild(makeButton({ html: dock === 'left' ? ICONS.left : ICONS.right }, '收起演示侧栏', () => setOpen(false),
+      const floating = layout === 'float'
+      if (floating) text.title = '拖动标题栏移动位置'
+      row.appendChild(makeButton({ html: floating ? ICONS.dock : ICONS.popout },
+        floating ? '停靠到页面侧边' : '改为悬浮窗（可拖动，不占页面宽度）', () => setLayout(floating ? 'dock' : 'float'),
         b => b.classList.add('icon')))
+      row.appendChild(makeButton({ html: floating ? ICONS.minus : (dock === 'left' ? ICONS.left : ICONS.right) },
+        floating ? '收起为播放条' : '收起演示侧栏', () => setOpen(false), b => b.classList.add('icon')))
       head.appendChild(row)
       if (variants.length > 1) {
         const group = element('div', 'variants')
@@ -701,11 +813,13 @@
       ensureContainer()
       updateDataset()
       side.classList.toggle('open', sideOpen)
+      side.classList.toggle('float', layout === 'float')
       side.classList.toggle('playing', state.status === 'playing')
       if (showUI) {
         if (sideOpen) { renderHead(); renderPlayer(); renderList() } else renderRail()
       }
       applyOffset()
+      placeFloat()
       listeners.forEach(fn => { try { fn(api) } catch (error) { console.error(error) } })
     }
 
@@ -736,6 +850,7 @@
         if (key !== lastKey) {
           lastKey = key
           applyRing(rect)
+          yieldSide(rect)
           placeCaption(rect)
         }
         frame = requestAnimationFrame(loop)
@@ -747,7 +862,7 @@
       const vw = global.innerWidth
       const vh = global.innerHeight
       const area = { top: 8, bottom: vh - 8, left: 8, right: vw - 8 }
-      if (showUI && side.isConnected) {
+      if (showUI && layout === 'dock' && side.isConnected) {
         const box = side.getBoundingClientRect()
         if (box.width) {
           if (dock === 'left') area.left = Math.max(area.left, box.right + 10)
@@ -819,6 +934,7 @@
       ring.classList.remove('press')
       dim.classList.remove('on')
       cursor.classList.remove('on')
+      side.classList.remove('yield')
     }
 
     function showCaption (text, position, total, label, ref) {
@@ -972,6 +1088,7 @@
       }
       if (state.status === 'done') { restart({ autoplay: true }); return }
       const mine = ++run
+      if (overlaid()) sideOpen = false
       busy = true
       mode = 'play'
       state.status = 'playing'
@@ -1015,6 +1132,7 @@
       const steps = stepsFor(state.scenario)
       if (state.index >= steps.length) return
       const mine = ++run
+      if (overlaid()) sideOpen = false
       busy = true
       mode = 'step'
       resumeAfter = false
@@ -1077,7 +1195,7 @@
       if (next.panel === undefined) next.panel = sideOpen
       const stored = storeSet(PENDING_KEY, JSON.stringify(next))
       const url = new URL(global.location.href)
-      for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel']) url.searchParams.delete(key)
+      for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel', 'layout']) url.searchParams.delete(key)
       if (!stored) {
         // 无法使用 sessionStorage（如沙箱 iframe）时，把下一次的状态写进 URL。
         if (next.variant) url.searchParams.set('variant', next.variant)
@@ -1085,6 +1203,7 @@
         if (next.autoplay) url.searchParams.set('autoplay', '1')
         if (next.speed && next.speed !== 1) url.searchParams.set('speed', String(next.speed))
         url.searchParams.set('panel', next.panel ? '1' : '0')
+        if (layout === 'float') url.searchParams.set('layout', 'float')
       }
       if (url.href === global.location.href) global.location.reload()
       else global.location.replace(url.href)
@@ -1165,9 +1284,9 @@
 
     // 演示时用户自己点击页面，视为接管：暂停自动播放。
     function onPointer (event) {
-      if (!event.isTrusted || state.status !== 'playing') return
-      if (event.composedPath().includes(host)) return
-      pause()
+      if (!event.isTrusted || event.composedPath().includes(host)) return
+      if (sideOpen && overlaid()) { setOpen(false); return }
+      if (state.status === 'playing') pause()
     }
     function onKey (event) {
       if (!event.isTrusted || config.keyboard === false || event.metaKey || event.ctrlKey || event.altKey) return
@@ -1185,6 +1304,7 @@
     }
     function onResize () {
       applyOffset()
+      placeFloat()
       placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
     }
     global.addEventListener('pointerdown', onPointer, true)
@@ -1206,6 +1326,8 @@
       restart,
       setVariant,
       setScenario,
+      setLayout,
+      get layout () { return layout },
       playScenario,
       playTask,
       get plan () { return plan },

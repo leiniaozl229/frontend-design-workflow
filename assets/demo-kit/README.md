@@ -121,7 +121,12 @@ export const demo = window.DemoKit.createDemo({
 ## 行为约定
 
 - **界面**：页面左侧的深色侧栏（`dock: 'right'` 放到右侧，`sidebarWidth` 调整宽度），自上而下为标题与需求来源、方案切换、当前场景与播放控制、按需求分组的场景列表。进度条按步骤分段，相邻任务之间留出间隔，当前步骤闪烁提示正在执行。高亮时压暗其余页面（`spotlight: false` 关闭）。
-- **不覆盖页面**：侧栏通过给 `<html>` 加外边距让页面整体让出宽度；收起后只剩 52px 宽的窄条，仍可播放、暂停、单步和重播。窗口过窄时，展开的侧栏改为覆盖在页面上。应用自身 `position: fixed` 的元素（如固定侧边导航）仍以整个窗口定位，可能被侧栏挡住，这时用 `pushContent: false` 或收起侧栏。
+- **两种形态**：侧栏标题右侧的按钮可在「停靠侧栏」和「悬浮窗」之间切换，选择和位置在本标签页内刷新后保留（`layout: 'float'` 或 `?layout=float` 指定初始形态）。
+  - 停靠侧栏：页面整体让出宽度，不覆盖内容，适合边看需求边演示。
+  - 悬浮窗：不占页面宽度，页面保持真实宽度；拖动标题栏移动位置，收起后变成可拖动的小播放条。演示目标被悬浮窗挡住时，悬浮窗自动变淡，鼠标移上去恢复。适合评审宽度敏感的布局。
+- **不覆盖页面**：停靠时侧栏通过给 `<html>` 加外边距让页面整体让出宽度；收起后只剩 52px 宽的窄条，仍可播放、暂停、单步和重播。
+- **宽度影响**：展开侧栏时应用可用宽度减少 `sidebarWidth`（默认 320px），而 CSS 媒体查询仍按整个窗口判断，所以评审宽度敏感的布局时应改用悬浮窗或收起侧栏。让出宽度后不足 `minContentWidth`（默认 1024px）时，展开的侧栏改为浮在页面上，点击页面或开始播放时自动收起，页面保持原宽度。应用自身 `position: fixed` 的元素（如固定侧边导航）以整个窗口定位，可能被侧栏挡住，这时用 `pushContent: false` 或收起侧栏。
+- **截图**：验收截图、视觉对比一律加 `?demo-ui=0`，此时不显示侧栏也不让出宽度，页面宽度与真实使用一致。
 
 - **切换方案**默认带参数重新加载页面（`variantSwitch: 'reload'`），每个方案从干净状态开始；应用在挂载前读取 `demo.variant`。不想刷新时用 `variantSwitch: 'live'` 并在 `onVariantChange` 或 `demo.subscribe` 中重新渲染。
 - **重播**默认重新加载页面（`restart: 'reload'`）；改为 `restart: 'setup'` 时由场景 `setup` 负责重置。
@@ -139,6 +144,7 @@ export const demo = window.DemoKit.createDemo({
 | `&autoplay=1` | 打开后自动播放 |
 | `&speed=2` | 播放速度：0.5、1、1.5、2 |
 | `&demo-ui=0` | 隐藏侧栏且不让出宽度，便于截取干净截图 |
-| `&panel=1` / `&panel=0` | 展开 / 收起侧栏 |
+| `&panel=1` / `&panel=0` | 展开 / 收起侧栏或悬浮窗 |
+| `&layout=float` / `&layout=dock` | 以悬浮窗 / 停靠侧栏形态打开 |
 
 播放状态同步在 `<html>` 上：`data-demo-variant`、`data-demo-scenario`、`data-demo-status`（`idle` / `playing` / `paused` / `done` / `error`）、`data-demo-step`、`data-demo-task`（当前步骤所属任务）。自动化检查可等待 `html[data-demo-status="done"]`。

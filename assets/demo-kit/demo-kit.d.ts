@@ -116,7 +116,9 @@ export interface DemoConfig {
   endDuration?: number
   /** false 时不显示侧栏；也可用 URL 参数 ?demo-ui=0 隐藏。 */
   toolbar?: boolean
-  /** 侧栏位置，默认 left。 */
+  /** dock（默认）：停靠在页面一侧并让出宽度；float：可拖动的悬浮窗，不占页面宽度。用户在界面上切换后会记住选择；也可用 URL 参数 ?layout=float。 */
+  layout?: 'dock' | 'float'
+  /** 停靠时的位置，默认 left。 */
   dock?: 'left' | 'right'
   /** 侧栏展开宽度，默认 320，最小 240。 */
   sidebarWidth?: number
@@ -124,6 +126,8 @@ export interface DemoConfig {
   sidebar?: 'open' | 'collapsed'
   /** 默认 true：页面整体让出侧栏宽度，不被覆盖。false 时侧栏覆盖在页面上。 */
   pushContent?: boolean
+  /** 让出宽度后页面至少保留的宽度，默认 1024；不足时展开的侧栏改为浮在页面上，开始播放时自动收起。 */
+  minContentWidth?: number
   /** @deprecated 1.1 起改为侧栏，此项不再生效。 */
   planPanel?: 'open' | 'closed'
   /** @deprecated 1.1 起改为侧栏，此项不再生效，使用 dock。 */
@@ -147,6 +151,9 @@ export interface DemoController {
   restart(options?: { autoplay?: boolean }): void
   setVariant(id: string): void
   setScenario(id: string): void
+  /** 切换停靠侧栏 / 悬浮窗。 */
+  setLayout(layout: 'dock' | 'float'): void
+  readonly layout: 'dock' | 'float'
   /** 播放指定场景：当前场景未开始或已暂停时继续，否则从头播放。 */
   playScenario(id: string): void
   /** 播放关联到该任务的第一个场景。 */
