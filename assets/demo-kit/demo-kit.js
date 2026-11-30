@@ -60,7 +60,7 @@
       box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 18px 48px rgba(10,10,40,.38); transition: opacity .2s ease; }
     .side.float.open { width: min(var(--side-width), calc(100vw - 16px)); }
     .side.float:not(.open) { width: auto; border-radius: 999px; }
-    .side.float .rail { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; padding: 5px 8px; }
+    .side.float:not(.open) .rail { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; padding: 5px 8px; }
     .rail-start, .rail-buttons, .rail-end { display: flex; align-items: center; gap: 4px; }
     .rail-start { justify-self: start; gap: 8px; }
     .rail-end { justify-self: end; }
