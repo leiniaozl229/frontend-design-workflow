@@ -41,7 +41,7 @@
 3. **`reference-analysis.md`（参考分析，有参考时生成）**：
    - 按 `baseline`、`reproduce`、`inspiration`、`competitor` 解释每份参考的 `target`、`focus`、采纳部分、排除部分及假设推演。
 4. **可选 `prototype/`**：若用户需要可点击预览的视觉/交互原型，只在 `designs/<主题>/prototype/` 下生成独立原型，**绝不写入业务源码目录**。
-5. **可选 `demo/`（功能 demo）**：用户需要在真实项目里演示功能、自动播放或对比多个方案时，先按 [功能 Demo 与多方案演示规程](demo-prototype.md) 的「是否制作与规模」判断是否值得做、做到哪一档（默认轻量：单一方案、1–3 个关键场景）并与用户确认，再在单独的 demo 分支上实现，由 `frontend_builder`（或注入其规程的通用子智能体）只在该分支写代码，打包为单 HTML 后放入 `designs/<主题>/demo/`；做了多方案时在 `design-contract.md` 增加「方案对比与选择」。
+5. **可选 `demo/`（功能 demo）**：用户需要在真实项目里演示功能、点击播放或对比多个方案时，先按 [功能 Demo 与多方案演示规程](demo-prototype.md) 的「是否制作与规模」判断是否值得做、做到哪一档（默认轻量：单一方案、1–3 个关键场景）并与用户确认，再在单独的 demo 分支上实现，由 `frontend_builder`（或注入其规程的通用子智能体）只在该分支写代码，打包为单 HTML 后放入 `designs/<主题>/demo/`；做了多方案时在 `design-contract.md` 增加「方案对比与选择」。
 
 ## 交付产出与衔接
 

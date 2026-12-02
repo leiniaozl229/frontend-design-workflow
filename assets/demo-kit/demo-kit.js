@@ -190,6 +190,8 @@
     dock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4v12" stroke="currentColor" stroke-width="1.6"/></svg>',
     minus: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     grip: '<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor"><circle cx="7.5" cy="5" r="1.3"/><circle cx="12.5" cy="5" r="1.3"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="12.5" cy="10" r="1.3"/><circle cx="7.5" cy="15" r="1.3"/><circle cx="12.5" cy="15" r="1.3"/></g></svg>',
+    dot: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+    dotOn: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5" fill="currentColor"/></svg>',
     playing: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5v5M8 4.5v11M12 6.5v7M16 8.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     list: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5h9M7.5 10h9M7.5 14.5h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4" cy="5.5" r="1.2" fill="currentColor"/><circle cx="4" cy="10" r="1.2" fill="currentColor"/><circle cx="4" cy="14.5" r="1.2" fill="currentColor"/></svg>',
     left: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -795,11 +797,11 @@
       const current = Boolean(state.scenario && state.scenario.id === item.id)
       const playingNow = current && state.status === 'playing'
       const li = element('li')
-      li.appendChild(makeButton('', `播放「${name}」`, () => playScenario(item.id), b => {
+      li.appendChild(makeButton('', `选择「${name}」`, () => selectScenario(item.id), b => {
         b.classList.add('scen')
         if (current) { b.classList.add('current'); b.setAttribute('aria-current', 'true') }
         b.dataset.scenario = item.id
-        b.innerHTML = playingNow ? ICONS.playing : ICONS.play
+        b.innerHTML = playingNow ? ICONS.playing : (current ? ICONS.dotOn : ICONS.dot)
         b.append(element('span', 'scen-name', shown), element('span', 'scen-steps', `${stepsFor(item).length} 步`))
       }))
       return li
@@ -1437,6 +1439,12 @@
       if (target) playScenario(target.id)
     }
 
+    // 点击列表只选中场景，不播放；播放由播放键（或空格）触发。
+    function selectScenario (id) {
+      if (state.scenario && state.scenario.id === id) return
+      setScenario(id)
+    }
+
     function setScenario (id) {
       stop()
       if (restartMode === 'reload' && state.status !== 'idle') {
@@ -1496,6 +1504,7 @@
       restart,
       setVariant,
       setScenario,
+      selectScenario,
       setLayout,
       get layout () { return layout },
       /** 设置侧栏宽度（像素），会限制在可调范围内；按当前形态记住。 */
