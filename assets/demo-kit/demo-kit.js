@@ -304,6 +304,7 @@
     storeSet(PENDING_KEY, null)
     const variantMode = config.variantSwitch || 'reload'
     const restartMode = config.restart || 'reload'
+    const entryHref = global.location.href
     const showUI = params.get('demo-ui') !== '0' && config.toolbar !== false
 
     const state = {
@@ -1365,7 +1366,8 @@
     function reload (next) {
       if (next.panel === undefined) next.panel = sideOpen
       const stored = storeSet(PENDING_KEY, JSON.stringify(next))
-      const url = new URL(global.location.href)
+      // 单 HTML（file: 等非 http 协议）里应用用 pushState 改过地址，当前地址不是真实文件，刷新会加载失败；回到最初加载的地址。
+      const url = new URL(/^https?:$/.test(global.location.protocol) ? global.location.href : entryHref)
       for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel', 'layout', 'rewind']) url.searchParams.delete(key)
       if (!stored) {
         // 无法使用 sessionStorage（如沙箱 iframe）时，把下一次的状态写进 URL。
