@@ -149,12 +149,14 @@
     .task { margin-top: 8px; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.04);
       border: 1px solid rgba(255,255,255,.07); transition: background .2s ease, border-color .2s ease; }
     .task.active { border-color: rgba(124,124,255,.75); background: rgba(124,124,255,.1); }
-    .task-head { width: 100%; justify-content: flex-start; align-items: flex-start; gap: 8px; padding: 9px 8px 9px 10px;
+    .task-head { width: 100%; justify-content: flex-start; align-items: flex-start; gap: 10px; padding: 11px 10px 11px 12px;
       border-radius: 0; text-align: left; color: #fff; }
     .task-head:hover { background: rgba(255,255,255,.05); }
     .task-head > * { margin-top: 1px; }
-    .task-name { flex: 1; min-width: 0; overflow: hidden; white-space: normal; line-height: 1.4; font-weight: 600;
-      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .task-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .task-name { min-width: 0; overflow: hidden; white-space: normal; line-height: 1.45; font-weight: 600;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .task-status { color: var(--muted); font-size: 11.5px; line-height: 1.4; font-weight: 400; white-space: normal; }
     .chip { flex: none; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff;
       font-size: 11px; font-weight: 650; line-height: 18px; }
     .task.active .chip { background: var(--accent-strong); }
@@ -851,9 +853,10 @@
             caret.innerHTML = ICONS.right
             const name = element('span', 'task-name', taskName(task))
             name.title = taskName(task)
-            b.append(element('span', 'chip', task.id), name)
-            if (task.status) { const st = element('span', 'state', task.status); st.title = task.status; b.appendChild(st) }
-            b.appendChild(caret)
+            const copy = element('span', 'task-copy')
+            copy.appendChild(name)
+            if (task.status) { const st = element('span', 'task-status', task.status); st.title = task.status; copy.appendChild(st) }
+            b.append(element('span', 'chip', task.id), copy, caret)
           }))
           if (open) {
             const body = element('div', 'task-body')
@@ -1455,6 +1458,18 @@
       state.index = 0
       state.status = 'idle'
       render()
+      previewFirstPage()
+    }
+
+    // 选中场景后先停在第一步的页面：第一步是跳转时先执行跳转，不播放、不显示说明。
+    function previewFirstPage () {
+      const first = state.scenario && stepsFor(state.scenario)[0]
+      if (!first || first.action !== 'navigate' || typeof first.to === 'function') return
+      Promise.resolve()
+        .then(() => (typeof config.navigate === 'function'
+          ? config.navigate(first.to, context(first, new AbortController().signal))
+          : (String(first.to).startsWith('#') ? (global.location.hash = first.to) : (global.history.pushState(null, '', first.to), global.dispatchEvent(new PopStateEvent('popstate'))))))
+        .catch(() => {})
     }
 
     // 演示时用户自己点击页面，视为接管：暂停自动播放。
@@ -1544,6 +1559,7 @@
       if (rewindTo > 0 && state.scenario) resumeRewind(rewindTo)
       const autoplay = params.get('autoplay') === '1' || (pending && pending.autoplay) || config.autoplay
       if (rewindTo <= 0 && autoplay && state.scenario) autoplayTimer = setTimeout(play, config.autoplayDelay != null ? config.autoplayDelay : 600)
+      if (rewindTo <= 0 && !autoplay && state.scenario && (params.get('scenario') || (pending && pending.scenario))) previewFirstPage()
     }
     if (document.body) mount()
     else document.addEventListener('DOMContentLoaded', mount, { once: true })
