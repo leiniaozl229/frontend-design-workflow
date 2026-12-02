@@ -23,6 +23,7 @@ FIELD_MAP = {
     "Brief": "brief",
     "最近一次运行": "latest_run",
     "验收报告": "report",
+    "演示方式": "demo",
 }
 TASK_SECTION = "任务清单"
 
