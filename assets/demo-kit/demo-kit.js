@@ -105,17 +105,18 @@
     .now .chip { margin-top: 2px; }
     .now-name { flex: 1; min-width: 0; color: #fff; font-size: 14px; font-weight: 600; line-height: 1.45; overflow: hidden;
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-    .track { display: flex; gap: 2px; height: 4px; margin: 10px 0 6px; }
+    .track { display: flex; gap: var(--radius-xs, .15em); margin-block: var(--space-1, .3em); }
     .step-text { min-height: 18px; color: var(--muted); font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .step-text.error { color: #ff9aa2; white-space: normal; word-break: break-all; }
-    .seg { flex: 1; border-radius: 2px; background: rgba(255,255,255,.16); transition: background .2s ease; }
-    .seg.boundary { margin-left: 4px; }
-    .seg.in-task { background: rgba(124,124,255,.35); }
-    .seg.done { background: var(--accent); }
-    .seg.current { background: #fff; }
-    .side.playing .seg.current { animation: pulse 1s ease-in-out infinite; }
+    .track .seg { flex: 1; min-width: 0; min-height: var(--space-8, 2em); padding: 0; border-radius: var(--radius-xs, .15em); background: transparent; }
+    .seg::before { content: ''; width: 100%; height: var(--space-1, .3em); border-radius: inherit; background: rgba(255,255,255,.16); }
+    .seg.boundary { margin-left: var(--space-1, .3em); }
+    .seg.in-task::before { background: rgba(124,124,255,.35); }
+    .seg.done::before, .seg:hover:not(:disabled)::before { background: var(--accent); }
+    .seg.current::before { background: #fff; }
+    .side.playing .seg.current::before { animation: pulse 1s ease-in-out infinite; }
     @keyframes pulse { 50% { opacity: .35; } }
-    @media (prefers-reduced-motion: reduce) { .side.playing .seg.current { animation: none; } .ring, .cursor, .dim { transition: opacity .2s ease; } }
+    @media (prefers-reduced-motion: reduce) { .side.playing .seg.current::before { animation: none; } .ring, .cursor, .dim { transition: opacity .2s ease; } }
     .controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 8px; }
     .controls .buttons { display: flex; align-items: center; gap: 10px; }
     .controls .counter { justify-self: start; min-width: 0; text-align: left; }
@@ -192,8 +193,7 @@
     dock: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4v12" stroke="currentColor" stroke-width="1.6"/></svg>',
     minus: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     grip: '<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="currentColor"><circle cx="7.5" cy="5" r="1.3"/><circle cx="12.5" cy="5" r="1.3"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="12.5" cy="10" r="1.3"/><circle cx="7.5" cy="15" r="1.3"/><circle cx="12.5" cy="15" r="1.3"/></g></svg>',
-    dot: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
-    dotOn: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5" fill="currentColor"/></svg>',
+    dot: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.2" fill="currentColor"/></svg>',
     playing: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5v5M8 4.5v11M12 6.5v7M16 8.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     list: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5.5h9M7.5 10h9M7.5 14.5h9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4" cy="5.5" r="1.2" fill="currentColor"/><circle cx="4" cy="10" r="1.2" fill="currentColor"/><circle cx="4" cy="14.5" r="1.2" fill="currentColor"/></svg>',
     left: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -324,10 +324,13 @@
     let run = 0
     let mode = null
     let resumeAfter = false
+    let prepared = false
+    let rewindTarget = null
     let destroyed = false
     let autoplayTimer = 0
     let captionTimer = 0
     let highlighted = null
+    let regionClips = null
     let frame = 0
 
     function scenariosFor (variant) {
@@ -403,7 +406,7 @@
     function adoptSideWidth () {
       setSideWidth(savedWidths[layout] || configuredWidth)
       placeFloat()
-      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      placeCaption(highlightRect())
     }
     const overlaid = () => layer.classList.contains('overlay')
     side.classList.add(dock)
@@ -453,7 +456,11 @@
       const floating = layout === 'float'
       const width = !showUI || floating || config.pushContent === false ? 0 : (sideOpen && !narrow ? sideWidth : RAIL_WIDTH)
       const css = width
-        ? `html { margin-${dock}: ${width}px !important; width: auto !important; min-width: 0 !important; }`
+        ? `html {
+          --demo-page-${dock}: ${width}px;
+          margin-${dock}: var(--demo-page-${dock}) !important;
+          width: auto !important; min-width: 0 !important;
+        }`
         : ''
       if (offsetStyle.textContent !== css) offsetStyle.textContent = css
       if (!offsetStyle.isConnected) (document.head || document.documentElement).appendChild(offsetStyle)
@@ -514,7 +521,7 @@
         setSideWidth(startWidth + delta)
         applyOffset()
         placeFloat()
-        placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+        placeCaption(highlightRect())
       }
       const up = () => {
         side.classList.remove('resizing')
@@ -541,7 +548,7 @@
       setSideWidth(next)
       applyOffset()
       placeFloat()
-      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      placeCaption(highlightRect())
       saveUi()
     })
     // 展开且宽度可调时才让手柄进入 Tab 顺序。
@@ -554,7 +561,7 @@
       adoptSideWidth()
       saveUi()
       render()
-      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      placeCaption(highlightRect())
     }
 
     // 悬浮窗挡住演示目标时变淡，鼠标移上去恢复。
@@ -567,7 +574,7 @@
     function setOpen (open) {
       sideOpen = open
       render()
-      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      placeCaption(highlightRect())
     }
 
     function currentStep () {
@@ -709,6 +716,7 @@
     }
 
     function renderPlayer () {
+      const focusedStep = root.activeElement?.dataset.step
       player.innerHTML = ''
       const steps = stepsFor(state.scenario)
       const label = sectionTitle('当前场景', '')
@@ -729,33 +737,53 @@
 
       if (steps.length) {
         const track = element('div', 'track')
-        track.setAttribute('role', 'progressbar')
-        track.setAttribute('aria-label', '演示进度')
-        track.setAttribute('aria-valuemin', '0')
-        track.setAttribute('aria-valuemax', String(steps.length))
-        track.setAttribute('aria-valuenow', String(Math.min(state.index, steps.length)))
+        track.setAttribute('role', 'group')
+        track.setAttribute('aria-label', '演示步骤')
+        const focusIndex = Number(focusedStep ?? Math.min(state.index, steps.length - 1))
         const showProgress = state.status !== 'idle'
         let previous
         steps.forEach((item, i) => {
-          const seg = element('div', 'seg')
           const task = stepTask(item)
+          const title = `跳到第 ${i + 1} 步${task ? ` · ${task}` : ''}：${item.caption || item.action || ''}`
+          const seg = makeButton('', title, () => seekToStep(i, true), button => {
+            button.classList.add('seg')
+            button.dataset.step = String(i)
+            button.tabIndex = i === focusIndex ? 0 : -1
+            button.disabled = busy && mode !== 'play'
+          })
           if (i > 0 && task !== previous) seg.classList.add('boundary')
           previous = task
           if (i < state.index || state.status === 'done') seg.classList.add('done')
-          else if (i === state.index && showProgress) seg.classList.add('current')
+          else if (i === state.index && showProgress) {
+            seg.classList.add('current')
+            seg.setAttribute('aria-current', 'step')
+          }
           else if (nowTask && task === nowTask) seg.classList.add('in-task')
-          seg.title = `步骤 ${i + 1}${task ? ` · ${task}` : ''}：${item.caption || item.action || ''}`
           track.appendChild(seg)
         })
+        track.addEventListener('keydown', event => {
+          const index = Number(event.target.dataset.step)
+          const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: steps.length - 1 }[event.key]
+          if (next === undefined) return
+          event.preventDefault()
+          track.children[Math.max(0, Math.min(next, steps.length - 1))]?.focus()
+        })
+        track.addEventListener('focusin', event => {
+          const previousFocus = track.querySelector('[tabindex="0"]')
+          if (previousFocus) previousFocus.tabIndex = -1
+          event.target.tabIndex = 0
+        })
         player.appendChild(track)
+        if (focusedStep !== undefined) track.children[focusIndex]?.focus({ preventScroll: true })
       }
 
       // 当前步骤说明：未开始时提示步数，出错时显示原因。
       const current = currentStep()
       let text = ''
-      if (state.status === 'error') text = state.error
+      if (rewindTarget !== null) text = `正在跳到第 ${rewindTarget + 1} 步…`
+      else if (state.status === 'error') text = state.error
       else if (state.status === 'done') text = '演示结束'
-      else if (state.status === 'idle' && state.index === 0) text = `共 ${steps.length} 步，点击播放开始`
+      else if (state.status === 'idle' && state.index === 0) text = `共 ${steps.length} 步，可点击进度条跳转`
       else if (current) {
         const n = Math.min(state.index, steps.length - 1) + 1
         const prefix = state.status === 'paused' && !busy ? '下一步' : `步骤 ${n}`
@@ -800,11 +828,11 @@
       const current = Boolean(state.scenario && state.scenario.id === item.id)
       const playingNow = current && state.status === 'playing'
       const li = element('li')
-      li.appendChild(makeButton('', `选择「${name}」`, () => selectScenario(item.id), b => {
+      li.appendChild(makeButton('', `选择「${name}」`, () => { if (!current) setScenario(item.id) }, b => {
         b.classList.add('scen')
         if (current) { b.classList.add('current'); b.setAttribute('aria-current', 'true') }
         b.dataset.scenario = item.id
-        b.innerHTML = playingNow ? ICONS.playing : (current ? ICONS.dotOn : ICONS.dot)
+        b.innerHTML = playingNow ? ICONS.playing : current ? ICONS.play : ICONS.dot
         b.append(element('span', 'scen-name', shown), element('span', 'scen-steps', `${stepsFor(item).length} 步`))
       }))
       return li
@@ -944,12 +972,14 @@
       if (!highlighted) return
       const loop = () => {
         if (!highlighted || !visible(highlighted)) { clearHighlight(); placeCaption(null); return }
-        const rect = highlighted.getBoundingClientRect()
-        const key = [rect.left, rect.top, rect.width, rect.height, global.innerWidth, global.innerHeight]
-          .map(v => Math.round(v)).join(',')
+        const rect = highlightRect()
+        const key = rect ? [rect.left, rect.top, rect.width, rect.height, global.innerWidth, global.innerHeight]
+          .map(v => Math.round(v)).join(',') : ''
         if (key !== lastKey) {
           lastKey = key
-          applyRing(rect)
+          ring.classList.toggle('on', !!rect)
+          if (rect) applyRing(rect)
+          else dim.classList.remove('on')
           yieldSide(rect)
           placeCaption(rect)
         }
@@ -970,6 +1000,23 @@
         }
       }
       return area
+    }
+
+    function highlightRect () {
+      if (!highlighted) return null
+      const bounds = highlighted.getBoundingClientRect()
+      if (!regionClips) return bounds
+      const area = safeArea()
+      let left = Math.max(bounds.left, area.left)
+      let top = Math.max(bounds.top, area.top)
+      let right = Math.min(bounds.right, area.right)
+      let bottom = Math.min(bounds.bottom, area.bottom)
+      for (const { parent, x, y } of regionClips) {
+        const clip = parent.getBoundingClientRect()
+        if (x) { left = Math.max(left, clip.left); right = Math.min(right, clip.right) }
+        if (y) { top = Math.max(top, clip.top); bottom = Math.min(bottom, clip.bottom) }
+      }
+      return right > left && bottom > top ? new DOMRect(left, top, right - left, bottom - top) : null
     }
 
     function placeCaption (rect) {
@@ -1014,21 +1061,32 @@
       }
     }
 
-    function highlight (el) {
+    function highlight (el, region) {
       ensureContainer()
       highlighted = el
-      ring.classList.add('on')
-      cursor.classList.add('on')
-      const rect = el.getBoundingClientRect()
-      const x = rect.left + Math.min(rect.width * 0.6, rect.width - 6)
-      const y = rect.top + rect.height * 0.6
-      cursor.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
-      lastKey = ''
+      regionClips = null
+      cursor.classList.toggle('on', !region)
+      if (region) {
+        regionClips = []
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          const { overflowX, overflowY } = global.getComputedStyle(parent)
+          const x = overflowX !== 'visible'
+          const y = overflowY !== 'visible'
+          if (x || y) regionClips.push({ parent, x, y })
+        }
+      } else {
+        const rect = el.getBoundingClientRect()
+        const x = rect.left + Math.min(rect.width * 0.6, rect.width - 6)
+        const y = rect.top + rect.height * 0.6
+        cursor.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
+      }
+      lastKey = null
       track()
     }
 
     function clearHighlight () {
       highlighted = null
+      regionClips = null
       cancelAnimationFrame(frame)
       ring.classList.remove('on')
       ring.classList.remove('press')
@@ -1056,7 +1114,7 @@
       caption.append(meta, document.createTextNode(text))
       caption.classList.add('on')
       if (highlighted && !visible(highlighted)) clearHighlight()
-      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      placeCaption(highlightRect())
     }
 
     function hideOverlay () {
@@ -1082,7 +1140,7 @@
 
     async function runStep (stepItem, position, total, signal, fast) {
       const action = stepItem.action || (stepItem.target ? 'click' : 'caption')
-      // 回退时快速重放：保留动作与等待元素，压缩停顿、跳过高亮和说明。
+      // 定位步骤时保留动作与等待元素，压缩停顿、跳过高亮和说明。
       const scaled = ms => (fast ? Math.min(ms / state.speed, 30) : ms / state.speed)
       if (action !== 'press' && TARGET_ACTIONS.has(action) && !stepItem.target) {
         throw new Error(`步骤 ${position}（${action}）缺少 target`)
@@ -1090,10 +1148,14 @@
       let el = null
       if (stepItem.target && (TARGET_ACTIONS.has(action) || action === 'scroll' || action === 'caption')) {
         el = await waitForElement(stepItem.target, stepItem.timeout || 5000, signal)
-        el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: fast ? 'auto' : 'smooth' })
+      }
+      const region = !fast && stepItem.highlight
+      const focus = region ? await waitForElement(region, stepItem.timeout || 5000, signal) : el
+      if (focus) {
+        focus.scrollIntoView({ block: region ? 'nearest' : 'center', inline: 'nearest', behavior: fast ? 'auto' : 'smooth' })
         await sleep(scaled(260), signal)
         if (fast) clearHighlight()
-        else highlight(el)
+        else highlight(focus, Boolean(region))
       } else if (!fast) {
         clearHighlight()
       }
@@ -1112,8 +1174,9 @@
         case 'fill': {
           el.focus({ preventScroll: true })
           const text = String(stepItem.value != null ? stepItem.value : '')
-          if (stepItem.typing === false) {
-            setNativeValue(el, text)
+          if (stepItem.typing === false || fast) {
+            const base = stepItem.append && stepItem.typing !== false ? (el.value || '') : ''
+            setNativeValue(el, base + text)
           } else {
             const base = stepItem.append ? (el.value || '') : ''
             for (let i = 1; i <= text.length; i++) {
@@ -1175,9 +1238,7 @@
     }
 
     async function prepare (signal) {
-      if (state.index === 0 && state.scenario && typeof state.scenario.setup === 'function') {
-        await state.scenario.setup(context(null, signal))
-      }
+      if (state.index === 0 && !prepared) await resetScenario(signal)
     }
 
     // 回到干净状态：有 setup 时交给它重置，否则依赖步骤本身可重放。
@@ -1186,6 +1247,7 @@
       if (!scenario) return
       state.index = 0
       if (typeof scenario.setup === 'function') await scenario.setup(context(null, signal))
+      if (!signal.aborted) prepared = true
     }
 
     async function play () {
@@ -1244,32 +1306,36 @@
       let target = state.index - 1
       while (target > 0 && chained(steps[target])) target--
       if (overlaid()) sideOpen = false
-      if (restartMode === 'reload') {
-        // 整页状态无法撤销：重载后快进到目标步。
-        reload({ variant: state.variant, scenario: state.scenario.id, autoplay: false, speed: state.speed, rewindTo: target })
-        return
-      }
-      const mine = ++run
-      busy = true
-      mode = 'rewind'
-      resumeAfter = false
-      state.status = 'paused'
-      state.error = ''
-      render()
-      controller = new AbortController()
-      rewindRun(target, steps, mine, controller.signal)
+      seekToStep(target)
     }
 
-    // 从干净状态快速重放到第 target 步（不播放动画、不显示说明）。
-    async function rewindRun (target, steps, mine, signal) {
+    function seekToStep (target, focusTrack = false) {
+      if (destroyed || !state.scenario || (busy && mode !== 'play')) return
+      const wasPlaying = state.status === 'playing'
+      stop()
+      if (restartMode === 'reload') {
+        if (wasPlaying) {
+          state.status = 'paused'
+          render()
+          document.documentElement.dataset.demoResettingPlayback = 'true'
+        }
+        reload({ variant: state.variant, scenario: state.scenario.id, autoplay: false, speed: state.speed, rewindTo: target, focusTrack })
+        return
+      }
+      resumeRewind(target, focusTrack)
+    }
+
+    // 快速重放目标步骤之前的动作，然后停在目标步骤。
+    async function rewindRun (target, steps, mine, signal, focusTrack) {
       try {
         await resetScenario(signal)
         if (mine !== run) return
-        for (let i = 0; i < target; i++) {
-          await runStep(steps[i], i + 1, steps.length, signal, true)
+        while (state.index < target) {
+          await runStep(steps[state.index], state.index + 1, steps.length, signal, true)
           if (mine !== run) return
+          state.index++
         }
-        state.index = target
+        if (target === 0) await previewFirstPage()
       } catch (error) {
         if (error.name !== 'AbortError' && mine === run) fail(error)
       } finally {
@@ -1277,26 +1343,30 @@
           busy = false
           mode = null
           controller = null
+          rewindTarget = null
           clearHighlight()
           const resume = resumeAfter && state.status === 'paused'
           resumeAfter = false
           render()
+          if (focusTrack && sideOpen) player.querySelector(`.seg[data-step="${state.index}"]`)?.focus({ preventScroll: true })
           if (resume) play()
         }
       }
     }
 
     // 重载后回到指定步骤。
-    function resumeRewind (target) {
+    function resumeRewind (target, focusTrack) {
       const steps = stepsFor(state.scenario)
-      if (!steps.length || target <= 0) return
+      if (!steps.length) return
       const mine = ++run
       busy = true
       mode = 'rewind'
+      rewindTarget = Math.min(target, steps.length - 1)
       state.status = 'paused'
+      state.error = ''
       render()
       controller = new AbortController()
-      rewindRun(Math.min(target, steps.length), steps, mine, controller.signal)
+      rewindRun(rewindTarget, steps, mine, controller.signal, focusTrack)
     }
 
     async function step () {
@@ -1312,6 +1382,7 @@
       state.error = ''
       controller = new AbortController()
       const signal = controller.signal
+      render()
       try {
         await prepare(signal)
         if (mine !== run) return
@@ -1355,11 +1426,14 @@
 
     function stop () {
       run++
+      clearTimeout(autoplayTimer)
       if (controller) controller.abort()
       controller = null
       busy = false
       mode = null
       resumeAfter = false
+      prepared = false
+      rewindTarget = null
       hideOverlay()
     }
 
@@ -1368,19 +1442,23 @@
       const stored = storeSet(PENDING_KEY, JSON.stringify(next))
       // 单 HTML（file: 等非 http 协议）里应用用 pushState 改过地址，当前地址不是真实文件，刷新会加载失败；回到最初加载的地址。
       const url = new URL(/^https?:$/.test(global.location.protocol) ? global.location.href : entryHref)
-      for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel', 'layout', 'rewind']) url.searchParams.delete(key)
+      for (const key of ['variant', 'scenario', 'autoplay', 'speed', 'panel', 'layout', 'rewind', 'focusStep']) url.searchParams.delete(key)
       if (!stored) {
         // 无法使用 sessionStorage（如沙箱 iframe）时，把下一次的状态写进 URL。
         if (next.variant) url.searchParams.set('variant', next.variant)
         if (next.scenario) url.searchParams.set('scenario', next.scenario)
         if (next.autoplay) url.searchParams.set('autoplay', '1')
         if (next.speed && next.speed !== 1) url.searchParams.set('speed', String(next.speed))
-        if (next.rewindTo) url.searchParams.set('rewind', String(next.rewindTo))
+        if (next.rewindTo !== undefined) url.searchParams.set('rewind', String(next.rewindTo))
+        if (next.focusTrack) url.searchParams.set('focusStep', '1')
         url.searchParams.set('panel', next.panel ? '1' : '0')
         if (layout === 'float') url.searchParams.set('layout', 'float')
       }
-      if (url.href === global.location.href) global.location.reload()
-      else global.location.replace(url.href)
+      if (url.href.split('#')[0] === global.location.href.split('#')[0]) {
+        // 文件演示切换 hash 只会重新路由，需要显式重载以重置 Mock。
+        if (url.href !== global.location.href) global.history.replaceState(global.history.state, '', url.href)
+        global.location.reload()
+      } else global.location.replace(url.href)
     }
 
     function restart (options) {
@@ -1444,12 +1522,6 @@
       if (target) playScenario(target.id)
     }
 
-    // 点击列表只选中场景，不播放；播放由播放键（或空格）触发。
-    function selectScenario (id) {
-      if (state.scenario && state.scenario.id === id) return
-      setScenario(id)
-    }
-
     function setScenario (id) {
       stop()
       if (restartMode === 'reload' && state.status !== 'idle') {
@@ -1467,7 +1539,7 @@
     function previewFirstPage () {
       const first = state.scenario && stepsFor(state.scenario)[0]
       if (!first || first.action !== 'navigate' || typeof first.to === 'function') return
-      Promise.resolve()
+      return Promise.resolve()
         .then(() => (typeof config.navigate === 'function'
           ? config.navigate(first.to, context(first, new AbortController().signal))
           : (String(first.to).startsWith('#') ? (global.location.hash = first.to) : (global.history.pushState(null, '', first.to), global.dispatchEvent(new PopStateEvent('popstate'))))))
@@ -1499,7 +1571,7 @@
       setSideWidth(sideWidth)
       applyOffset()
       placeFloat()
-      placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+      placeCaption(highlightRect())
     }
     global.addEventListener('pointerdown', onPointer, true)
     global.addEventListener('keydown', onKey, true)
@@ -1521,7 +1593,6 @@
       restart,
       setVariant,
       setScenario,
-      selectScenario,
       setLayout,
       get layout () { return layout },
       /** 设置侧栏宽度（像素），会限制在可调范围内；按当前形态记住。 */
@@ -1530,7 +1601,7 @@
         setSideWidth(savedWidths[layout])
         applyOffset()
         saveUi()
-        placeCaption(highlighted ? highlighted.getBoundingClientRect() : null)
+        placeCaption(highlightRect())
       },
       get sideWidth () { return sideWidth },
       playScenario,
@@ -1557,11 +1628,14 @@
       if (destroyed) return
       ensureContainer()
       render()
-      const rewindTo = Number(params.get('rewind') || (pending && pending.rewindTo) || 0)
-      if (rewindTo > 0 && state.scenario) resumeRewind(rewindTo)
+      const rewindTo = Number(params.get('rewind') ?? pending?.rewindTo ?? -1)
+      if (Number.isInteger(rewindTo) && rewindTo >= 0 && state.scenario) {
+        resumeRewind(rewindTo, params.get('focusStep') === '1' || pending?.focusTrack)
+        return
+      }
       const autoplay = params.get('autoplay') === '1' || (pending && pending.autoplay) || config.autoplay
-      if (rewindTo <= 0 && autoplay && state.scenario) autoplayTimer = setTimeout(play, config.autoplayDelay != null ? config.autoplayDelay : 600)
-      if (rewindTo <= 0 && !autoplay && state.scenario && (params.get('scenario') || (pending && pending.scenario))) previewFirstPage()
+      if (!autoplay && state.scenario && (params.get('scenario') || (pending && pending.scenario))) previewFirstPage()
+      if (autoplay && state.scenario) autoplayTimer = setTimeout(play, config.autoplayDelay != null ? config.autoplayDelay : 600)
     }
     if (document.body) mount()
     else document.addEventListener('DOMContentLoaded', mount, { once: true })

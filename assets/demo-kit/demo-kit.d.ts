@@ -30,6 +30,8 @@ export interface DemoStep {
   action?: DemoAction
   /** CSS 选择器，建议使用 [data-demo="..."]。 */
   target?: string
+  /** 展示时要框出的区域。可与等待或操作的 target 不同，区域高亮不显示光标。 */
+  highlight?: string
   /** fill / select 的值。 */
   value?: string
   /** fill：false 时一次性填入，默认逐字输入。 */
@@ -110,7 +112,6 @@ export interface DemoConfig {
   restart?: 'reload' | 'setup'
   /** 自定义路由跳转，例如 to => router.push(to)。 */
   navigate?: (to: unknown, ctx: DemoContext) => unknown
-  /** 打开页面时是否自动播放。默认 false：需点击播放键才播放；仅自检或录屏时开启。 */
   autoplay?: boolean
   autoplayDelay?: number
   /** 结束说明的停留时长，到时自动收起；0 表示一直显示。默认 3000ms。 */
@@ -154,8 +155,6 @@ export interface DemoController {
   restart(options?: { autoplay?: boolean }): void
   setVariant(id: string): void
   setScenario(id: string): void
-  /** 侧栏点击场景的行为：只选中场景，不播放；已选中时无操作。 */
-  selectScenario(id: string): void
   /** 切换停靠侧栏 / 悬浮窗。 */
   setLayout(layout: 'dock' | 'float'): void
   readonly layout: 'dock' | 'float'
@@ -163,7 +162,7 @@ export interface DemoController {
   setSideWidth(width: number): void
   /** 当前侧栏展开宽度。 */
   readonly sideWidth: number
-  /** 选中并立即播放指定场景（供自检或脚本调用；侧栏点击不会调用它）：当前场景未开始或已暂停时继续，否则从头播放。 */
+  /** 播放指定场景：当前场景未开始或已暂停时继续，否则从头播放。 */
   playScenario(id: string): void
   /** 播放关联到该任务的第一个场景。 */
   playTask(taskId: string): void

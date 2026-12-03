@@ -116,17 +116,35 @@ export const demo = window.DemoKit.createDemo({
 | `call` | 执行应用内逻辑，如切换 Mock 状态、模拟推送 | `run(ctx)` |
 | `caption`（无 target 时默认） | 只显示说明，可配合 `target` 高亮区域 | `caption` |
 
-通用字段：`chain`（与上一步连续执行，见下文）、`caption`（步骤说明）、`task` / `req`（需求来源标注）、`variants`（仅在这些方案执行）、`before` / `duration`（停顿时长）、`timeout`。场景可设 `tasks`（关联的任务编号）、`setup(ctx)`（首步前执行）、`variants`（仅在这些方案提供）和 `end`（结束说明，停留 `endDuration` 毫秒后自动收起，默认 3000，设为 0 则一直显示）。
+通用字段：`chain`（与上一步连续执行，见下文）、`caption`（步骤说明）、`task` / `req`（需求来源标注）、`variants`（仅在这些方案执行）、`before` / `duration`（停顿时长）、`timeout`、`highlight`（展示时框出的区域，见下）。
+
+**观察类步骤用 `highlight` 指定框选区域**：说明讲的是整张表、整个筛选栏时，不要拿某一行当高亮目标。`target` 仍用于等待页面就绪，`highlight` 单独给出要框出的容器，区域高亮不显示模拟光标，也不会点击：
+
+```ts
+{ caption: '列表按更新时间倒序：名称 / ID、能力插件、发布状态…', action: 'waitFor', target: '[data-demo="agent-row"]', highlight: '[data-demo="agent-table"]' }
+```
+
+- 框选区域会被滚动容器和页面可用区（侧栏让出后剩下的部分）裁切，只框住实际可见的部分；完全不可见时不画高亮。
+- 需要模拟点击的步骤不要用 `highlight`，否则不会显示光标。
+
+`fill` 的 `typing: false` 一次性填入，可与 `append: true` 组合在已有内容后追加。场景可设 `tasks`（关联的任务编号）、`setup(ctx)`（首步前执行）、`variants`（仅在这些方案提供）和 `end`（结束说明，停留 `endDuration` 毫秒后自动收起，默认 3000，设为 0 则一直显示）。
 
 ## 行为约定
 
 - **界面**：页面左侧的深色侧栏（`dock: 'right'` 放到右侧，`sidebarWidth` 调整宽度），自上而下为标题与需求来源、方案切换、当前场景与播放控制、按需求分组的场景列表。进度条按步骤分段，相邻任务之间留出间隔，当前步骤闪烁提示正在执行。高亮时压暗其余页面（`spotlight: false` 关闭）。
+- **进度条可跳转**：点击任意一段跳到该步——先快速重放目标之前的步骤，再暂停在目标步开始前（页面状态跟着恢复；`restart: 'reload'` 时会重载后快进）。悬停显示步骤说明，聚焦后可用 ← / → / Home / End 选择、Enter 跳转。播放中跳转会从目标步继续播放。
 - **两种形态**：侧栏标题右侧的按钮可在「停靠侧栏」和「悬浮窗」之间切换，选择和位置在本标签页内刷新后保留（`layout: 'float'` 或 `?layout=float` 指定初始形态）。
   - 停靠侧栏：页面整体让出宽度，不覆盖内容，适合边看需求边演示。
   - 悬浮窗：不占页面宽度，页面保持真实宽度；拖动标题栏移动位置，收起后变成可拖动的小播放条。演示目标被悬浮窗挡住时，悬浮窗自动变淡，鼠标移上去恢复。适合评审宽度敏感的布局。
 - **不覆盖页面**：停靠时侧栏通过给 `<html>` 加外边距让页面整体让出宽度；收起后只剩 52px 宽的窄条，仍可播放、暂停、单步和重播。
 - **调整宽度**：拖动侧栏内侧边缘可调整宽度（最小 240px）。停靠时最多把页面压到 `minContentWidth`（默认 1024px），悬浮窗最多到视口宽度；宽度按两种形态分别记住。手柄获得焦点后可用 ←/→（按住 Shift 步长 64px）、Home / End 调整。
 - **宽度影响**：展开侧栏时应用可用宽度减少侧栏宽度（默认 320px，拖动后会改变），而 CSS 媒体查询仍按整个窗口判断，所以评审宽度敏感的布局时应改用悬浮窗或收起侧栏。让出宽度后不足 `minContentWidth`（默认 1024px）时，展开的侧栏改为浮在页面上，点击页面或开始播放时自动收起，页面保持原宽度。应用自身 `position: fixed` 的元素（如固定侧边导航）以整个窗口定位，可能被侧栏挡住，这时用 `pushContent: false` 或收起侧栏。
+  - 需要让固定定位的弹窗和遮罩只覆盖业务页面时，在 demo 侧引入一小段 CSS，用演示侧栏写入的 `--demo-page-left` / `--demo-page-right`（让出的宽度）作为边界：
+
+```css
+.ant-modal-root > .ant-modal-mask,
+.ant-modal-root > .ant-modal-wrap { left: var(--demo-page-left, 0px); right: var(--demo-page-right, 0px); }
+```
 - **截图**：验收截图、视觉对比一律加 `?demo-ui=0`，此时不显示侧栏也不让出宽度，页面宽度与真实使用一致。
 
 - **切换方案**默认带参数重新加载页面（`variantSwitch: 'reload'`），每个方案从干净状态开始；应用在挂载前读取 `demo.variant`。不想刷新时用 `variantSwitch: 'live'` 并在 `onVariantChange` 或 `demo.subscribe` 中重新渲染。
@@ -148,5 +166,7 @@ export const demo = window.DemoKit.createDemo({
 | `&demo-ui=0` | 隐藏侧栏且不让出宽度，便于截取干净截图 |
 | `&panel=1` / `&panel=0` | 展开 / 收起侧栏或悬浮窗 |
 | `&layout=float` / `&layout=dock` | 以悬浮窗 / 停靠侧栏形态打开 |
+| `&rewind=<n>` | 打开后快进到第 n 步并暂停（0 表示首步），用于直接定位某一步 |
+| `&focusStep=1` | 快进后把焦点放到该步的进度分段，配合 `rewind` 使用 |
 
 播放状态同步在 `<html>` 上：`data-demo-variant`、`data-demo-scenario`、`data-demo-status`（`idle` / `playing` / `paused` / `done` / `error`）、`data-demo-step`、`data-demo-task`（当前步骤所属任务）。自动化检查可等待 `html[data-demo-status="done"]`。

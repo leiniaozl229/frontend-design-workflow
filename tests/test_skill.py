@@ -286,7 +286,10 @@ class SkillPackageTests(unittest.TestCase):
                 "| T1 | PRD 3.1 展示描述<br>现状：无描述 | [列表](briefs/T1.md)展示 `描述` | 无 | 进入列表看到描述 | 设计中 | `briefs/T1.md` | | |\n"
                 "| T2 | 支持 a \\| b 两种排序 | **排序** | T1 | 切换排序 | 待排期 | | | |\n"
             )
-            plan.write_text(template.replace("| | | | | | | | | |\n", rows), encoding="utf-8")
+            # 只在「任务清单」小节里替换第一张表的空行，前面还有同样形状的空行。
+            head, tail = template.split("## 任务清单", 1)
+            plan.write_text(head + "## 任务清单" + re.sub(r"(?m)^\|(?: *\|)+ *$", rows.rstrip("\n"), tail, count=1),
+                            encoding="utf-8")
             proc = subprocess.run([sys.executable, str(script), "--plan", str(plan)],
                                   capture_output=True, text=True, check=False)
             self.assertEqual(proc.returncode, 0, proc.stderr)
