@@ -79,4 +79,6 @@ python3 <skill>/scripts/setup_workflow.py --mode agents --harness opencode --tar
 python3 <skill>/scripts/setup_workflow.py --mode full --harness codex --target /path/to/repo --merge-config --update-gitignore --dry-run
 ```
 
+版本号唯一来源是仓库根目录的 `VERSION`，用 `python3 <skill>/scripts/setup_workflow.py --version` 查看。`--mode full` 会在 `.design-flow/version.json` 记录版本号、装配时间、Skill 路径与本次 `--harness`：重复装配时同版本提示「一致」，版本不同只提示、不覆盖，加 `--force` 才更新版本戳与运行脚本。版本戳建议随项目提交，事后可据此判断某个 `.design-flow/` 由哪一版 Skill 装配。
+
 > 所有脚本及 `iterate.py` 默认的对话执行支持 Python 3.9+；仅 `iterate.py --executor cli`（Codex CLI 无人值守执行）需要 Python 3.11+。

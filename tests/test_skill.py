@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import importlib.util
 import json
 import os
@@ -275,6 +276,61 @@ class SkillPackageTests(unittest.TestCase):
             self.assertTrue((project / ".agents/agents/qa_reviewer.md").is_file())
             self.assertFalse(any(SKILL_ROOT.glob("scripts/__pycache__")))
             self.assertFalse(any(SKILL_ROOT.glob("assets/**/__pycache__")))
+
+    def test_version_file_and_flag(self) -> None:
+        version_file = SKILL_ROOT / "VERSION"
+        self.assertTrue(version_file.is_file(), "缺少 VERSION 文件")
+        version = version_file.read_text(encoding="utf-8").strip()
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$", "VERSION 必须是单行 x.y.z")
+        self.assertEqual(setup.load_skill_version(), version)
+
+        proc = run_setup("--version")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(version, proc.stdout)
+
+        # 不带 --version 时仍要求 --mode。
+        self.assertNotEqual(run_setup("--dry-run").returncode, 0)
+
+    def test_full_install_writes_version_stamp(self) -> None:
+        version = setup.load_skill_version()
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            project = Path(tmp) / "app"
+            project.mkdir()
+
+            dry = run_setup("--mode", "full", "--target", str(project), "--dry-run")
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            self.assertFalse((project / ".design-flow").exists(), "dry-run 不应写版本戳")
+
+            install = run_setup("--mode", "full", "--harness", "codex", "--target", str(project))
+            self.assertEqual(install.returncode, 0, install.stderr)
+            stamp_path = project / ".design-flow" / "version.json"
+            stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
+            self.assertEqual(stamp["skill"], "frontend-design-workflow")
+            self.assertEqual(stamp["version"], version)
+            self.assertEqual(stamp["harnesses"], ["codex"])
+            self.assertEqual(Path(stamp["skill_path"]), SKILL_ROOT)
+            datetime.fromisoformat(stamp["installed_at"])
+
+            # 同版本重复装配给出一致提示，不重写版本戳。
+            same = run_setup("--mode", "full", "--target", str(project))
+            self.assertEqual(same.returncode, 0, same.stderr)
+            self.assertIn("[一致] 版本戳", same.stdout)
+
+            # 旧版本戳不静默改写，提示已装配版本与当前版本。
+            stale = {**stamp, "version": "0.0.1", "harnesses": []}
+            stamp_path.write_text(json.dumps(stale, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            kept = run_setup("--mode", "full", "--target", str(project))
+            self.assertEqual(kept.returncode, 0, kept.stderr)
+            self.assertIn("0.0.1", kept.stdout)
+            self.assertIn(version, kept.stdout)
+            self.assertEqual(json.loads(stamp_path.read_text(encoding="utf-8"))["version"], "0.0.1")
+
+            # --force 才升级版本戳，并记录本次装配的 harness。
+            upgraded = run_setup("--mode", "full", "--harness", "opencode", "--target", str(project), "--force")
+            self.assertEqual(upgraded.returncode, 0, upgraded.stderr)
+            fresh = json.loads(stamp_path.read_text(encoding="utf-8"))
+            self.assertEqual(fresh["version"], version)
+            self.assertEqual(fresh["harnesses"], ["opencode"])
 
     def test_plan_to_demo_parses_task_table(self) -> None:
         script = SKILL_ROOT / "scripts" / "plan_to_demo.py"

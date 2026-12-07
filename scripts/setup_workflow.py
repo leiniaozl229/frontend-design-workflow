@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -21,6 +22,8 @@ sys.dont_write_bytecode = True
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 ROLES_DIR = SKILL_ROOT / "references" / "roles"
 CODEX_CONFIG_SNIPPET = SKILL_ROOT / "assets" / "codex" / "config.snippet.toml"
+VERSION_FILE = SKILL_ROOT / "VERSION"
+STAMP_FILE = "version.json"
 
 ROLE_NAMES = ("design_architect", "frontend_builder", "visual_reviewer", "qa_reviewer", "code_reviewer")
 
@@ -90,6 +93,17 @@ def load_role(path: Path) -> dict:
 
 def load_roles() -> list[dict]:
     return [load_role(ROLES_DIR / f"{name}.md") for name in ROLE_NAMES]
+
+
+def load_skill_version() -> str:
+    """VERSION 是本 Skill 版本号的唯一来源，装配时写入版本戳。"""
+    try:
+        version = VERSION_FILE.read_text(encoding="utf-8").strip()
+    except OSError as error:
+        raise ValueError(f"无法读取版本文件：{VERSION_FILE}（{error}）") from error
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError(f"VERSION 必须是单行 x.y.z 版本号：{VERSION_FILE}")
+    return version
 
 
 def _quoted(value: str) -> str:
@@ -165,6 +179,41 @@ def _write_text(dst: Path, content: str, *, overwrite: bool, dry_run: bool, labe
     dst.write_text(content, encoding="utf-8")
     print(f"[{action}] {label}：{dst}")
     return "written"
+
+
+def _read_stamp(path: Path) -> dict | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _stamp_payload(version: str, harnesses: list[str]) -> str:
+    payload = {
+        "skill": "frontend-design-workflow",
+        "version": version,
+        "installed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "skill_path": str(SKILL_ROOT),
+        "harnesses": harnesses,
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+
+
+def _update_version_stamp(flow_dst_dir: Path, version: str, harnesses: list[str], *, force: bool,
+                          dry_run: bool) -> None:
+    """记录装配版本，便于事后确认某个 .design-flow/ 由哪一版 Skill 装配。"""
+    path = flow_dst_dir / STAMP_FILE
+    existing = _read_stamp(path)
+    if existing is not None and not force:
+        installed = existing.get("version") or "未知"
+        if installed == version:
+            print(f"[一致] 版本戳：{path}（{installed}）")
+        else:
+            print(f"[保留] 版本戳：{path}（已装配 {installed}，当前 {version}；加 --force 升级）")
+        return
+    _write_text(path, _stamp_payload(version, harnesses), overwrite=True, dry_run=dry_run,
+                label=f"版本戳（{version}）")
 
 
 def _has_agents_key(text: str) -> bool:
@@ -257,6 +306,7 @@ def install_full(
     merge_config: bool,
     update_gitignore: bool,
 ) -> None:
+    version = load_skill_version()
     if harnesses:
         install_agents(harnesses, scope="project", target=target, force=force, dry_run=dry_run,
                        merge_config=merge_config)
@@ -302,13 +352,16 @@ def install_full(
         label="视觉规范",
     )
 
+    _update_version_stamp(flow_dst_dir, version, sorted(harnesses), force=force, dry_run=dry_run)
     _update_gitignore(target, update_gitignore=update_gitignore, dry_run=dry_run)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="把 frontend-design-workflow 的角色与迭代控制器装配到项目中。")
-    parser.add_argument("--mode", choices=("agents", "full"), required=True,
+    parser.add_argument("--mode", choices=("agents", "full"),
                         help="agents（仅安装原生角色）或 full（角色 + .design-flow 控制器、模板与 DESIGN.md）")
+    parser.add_argument("--version", action="store_true",
+                        help="打印本 Skill 版本（读取 VERSION 文件）后退出")
     parser.add_argument("--harness", action="append", choices=(*HARNESSES, "all"), default=[],
                         help="生成哪个 harness 的原生子智能体文件，可重复传入；all 表示全部。full 模式可省略")
     parser.add_argument("--scope", choices=("project", "global"), default="project",
@@ -322,6 +375,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="在 full 模式下幂等追加 .design-flow 运行产物到目标 .gitignore")
     parser.add_argument("--dry-run", action="store_true", help="仅预览将要写入或保留的文件，不实际修改")
     args = parser.parse_args(argv)
+
+    if args.version:
+        try:
+            print(f"frontend-design-workflow {load_skill_version()}")
+        except ValueError as error:
+            print(f"装配失败：{error}", file=sys.stderr)
+            return 1
+        return 0
+    if not args.mode:
+        parser.error("--mode 必填：agents 或 full（查看版本用 --version）。")
 
     harnesses = list(HARNESSES) if "all" in args.harness else list(dict.fromkeys(args.harness))
     if args.mode == "agents" and not harnesses:
