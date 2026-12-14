@@ -4,9 +4,9 @@ import { createBrowserRouter, createHashRouter, RouterProvider } from 'react-rou
 import App from './App'
 import './styles.css'
 
-// http(s) 用干净 BrowserRouter；file:// 双击单 HTML 自动切换 HashRouter
-const isHttp = /^https?:$/.test(location.protocol)
-const createRouter = isHttp ? createBrowserRouter : createHashRouter
+// 普通 http(s) SPA 用干净 BrowserRouter；单 HTML（demo 模式或 file://）用 HashRouter，确保双击打开和任意静态目录托管都不 404
+const useBrowserHistory = import.meta.env.MODE !== 'demo' && /^https?:$/.test(location.protocol)
+const createRouter = useBrowserHistory ? createBrowserRouter : createHashRouter
 const router = createRouter([{ path: '*', element: <App /> }])
 
 createRoot(document.getElementById('root')!).render(

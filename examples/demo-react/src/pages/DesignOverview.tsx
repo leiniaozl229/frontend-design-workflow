@@ -17,21 +17,21 @@ import { useDemoShell } from '../demo/shell-context'
 import { ChannelsPage, ServiceDetailPage, ServicesListPage } from './SamplePages'
 
 const RENDERERS: Record<string, () => JSX.Element> = {
-  list: () => <ServicesListPage />,
-  draft: () => <ServiceDetailPage serviceId="svc-alpha" />,
-  'save-error': () => <ServiceDetailPage serviceId="svc-alpha" previewSaveState="error" />,
-  channels: () => <ChannelsPage />,
+  list: () => <ServicesListPage previewMode />,
+  draft: () => <ServiceDetailPage serviceId="svc-alpha" previewStatus="draft" />,
+  'save-error': () => <ServiceDetailPage serviceId="svc-alpha" previewStatus="draft" previewSaveState="error" />,
+  channels: () => <ChannelsPage previewMode />,
 }
 
 const BOARD_W = 1280
 const BOARD_SCALE = 0.45
 const BOARD_PX_W = BOARD_W * BOARD_SCALE
-const HEADER_H = 34
-const FOOTER_H = 68
-const DEFAULT_BOARD_H = 680
-const COL_GAP = 96
-const ROW_GAP = 40
-const GROUP_PAD = 36
+const HEADER_H = 36
+const FOOTER_H = 72
+const DEFAULT_BOARD_H = 620
+const COL_GAP = 104
+const ROW_GAP = 64
+const GROUP_PAD = 40
 
 const MIN_SCALE = 0.2
 const MAX_SCALE = 3
@@ -67,7 +67,7 @@ function buildLayout(flow: FlowSpec, heights: Record<string, number>) {
   let bottom = GROUP_PAD
 
   for (const screen of [...flow.screens].sort((a, b) => a.row - b.row || a.col - b.col)) {
-    const boardH = Math.max(heights[screen.id] ?? DEFAULT_BOARD_H, 320) * BOARD_SCALE
+    const boardH = Math.max(heights[screen.id] ?? DEFAULT_BOARD_H, 480) * BOARD_SCALE
     const y = colCursor[screen.col] ?? GROUP_PAD
     const h = HEADER_H + boardH + FOOTER_H
     nodes.set(screen.id, { x: GROUP_PAD + screen.col * (BOARD_PX_W + COL_GAP), y, w: BOARD_PX_W, h, boardH })
@@ -96,16 +96,17 @@ function edgePath(layout: ReturnType<typeof buildLayout>, edge: EdgeSpec) {
   const anchor = (n: NodeBox, side: Side) => {
     const cx = n.x + n.w / 2
     const cy = n.y + HEADER_H + n.boardH / 2
-    if (side === 'left') return { x: n.x, y: cy }
-    if (side === 'right') return { x: n.x + n.w, y: cy }
-    if (side === 'top') return { x: cx, y: n.y + HEADER_H }
-    return { x: cx, y: n.y + HEADER_H + n.boardH }
+    if (side === 'left') return { x: n.x - 2, y: cy }
+    if (side === 'right') return { x: n.x + n.w + 2, y: cy }
+    if (side === 'top') return { x: cx, y: n.y - 2 }
+    return { x: cx, y: n.y + n.h + 2 }
   }
   const p1 = anchor(from, edge.fromSide)
   const p2 = anchor(to, edge.toSide)
   const n1 = NORMALS[edge.fromSide]
   const n2 = NORMALS[edge.toSide]
-  const k = Math.max(40, Math.min(110, Math.hypot(p2.x - p1.x, p2.y - p1.y) * 0.4))
+  const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y)
+  const k = Math.max(24, Math.min(100, dist * 0.38))
   const c1 = { x: p1.x + n1.x * k, y: p1.y + n1.y * k }
   const c2 = { x: p2.x + n2.x * k, y: p2.y + n2.y * k }
   return {
@@ -125,11 +126,21 @@ const BoardContent = memo(function BoardContent({
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    let raf = 0
     const report = () => onMeasure(screen.id, el.scrollHeight)
     report()
-    const obs = new ResizeObserver(report)
+    const obs = new ResizeObserver(() => {
+      if (raf) window.cancelAnimationFrame(raf)
+      raf = window.requestAnimationFrame(() => {
+        raf = 0
+        report()
+      })
+    })
     obs.observe(el)
-    return () => obs.disconnect()
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      obs.disconnect()
+    }
   }, [screen.id, onMeasure])
 
   return (
@@ -151,11 +162,17 @@ export default function DesignOverview() {
   const [heights, setHeights] = useState<Record<string, number>>({})
   const [enteringId, setEnteringId] = useState<string | null>(null)
   const [panning, setPanning] = useState(false)
+  const [briefExpanded, setBriefExpanded] = useState(false)
 
   const active = featureOf(params.get('feature') ?? '')?.id ?? shell?.activeFeatureId ?? FLOWS[0].id
   const flow = useMemo(() => FLOWS.find(f => f.id === active) ?? FLOWS[0], [active])
   const layout = useMemo(() => buildLayout(flow, heights), [flow, heights])
   const brief = useMemo(() => parseBrief(featureOf(flow.id)?.requirement ?? ''), [flow.id])
+  const briefFullText = useMemo(
+    () => brief.map(item => `${item.no}${item.title ? `${item.title}：` : ''}${item.body}`).join(' '),
+    [brief],
+  )
+  const focusedId = shell?.focusedScreenId ?? flow.screens[0]?.id ?? null
 
   const view = useRef<ViewState>({ s: 1, x: 0, y: 0 })
   const cameraMode = useRef<'stepBack' | 'fit' | 'manual'>('stepBack')
@@ -239,6 +256,8 @@ export default function DesignOverview() {
 
   const stepBackRef = useRef(stepBackTo)
   stepBackRef.current = stepBackTo
+  const fitRef = useRef(fit)
+  fitRef.current = fit
   const fullStageRef = useRef(fullStageViewOf)
   fullStageRef.current = fullStageViewOf
   const applyViewRef = useRef(applyView)
@@ -280,6 +299,7 @@ export default function DesignOverview() {
   const latestFocused = useRef(shell?.focusedScreenId ?? null)
   latestFocused.current = shell?.focusedScreenId ?? null
   useEffect(() => {
+    setBriefExpanded(false)
     cameraMode.current = 'stepBack'
     anchorId.current = latestFocused.current ?? flow.screens[0]?.id ?? null
   }, [flow.id, flow.screens])
@@ -289,6 +309,32 @@ export default function DesignOverview() {
     if (cameraMode.current === 'fit') fit(false)
     else if (cameraMode.current === 'stepBack') stepBackTo(anchorId.current, false)
   }, [fit, stepBackTo, enteringId])
+
+  // 监听视口尺寸变化（如收起/展开侧栏或窗口缩放），保持自动居中
+  useEffect(() => {
+    const el = viewport.current
+    if (!el) return
+    let raf = 0
+    const obs = new ResizeObserver(() => {
+      if (raf) window.cancelAnimationFrame(raf)
+      raf = window.requestAnimationFrame(() => {
+        raf = 0
+        if (zoomingOut.current || enterTimer.current !== null) return
+        if (cameraMode.current === 'fit') fitRef.current(false)
+        else if (cameraMode.current === 'stepBack') stepBackRef.current(anchorId.current, false)
+      })
+    })
+    obs.observe(el)
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      obs.disconnect()
+    }
+  }, [])
+
+  useEffect(() => () => {
+    if (animTimer.current !== null) window.clearTimeout(animTimer.current)
+    if (enterTimer.current !== null) window.clearTimeout(enterTimer.current)
+  }, [])
 
   const openInPlay = useCallback((targetFeatureId: string, screen: ScreenSpec) => {
     if (enterTimer.current !== null) return
@@ -366,10 +412,19 @@ export default function DesignOverview() {
             ))}
             <span className="canvas-toolbar-meta">{flow.screens.length} 个页面</span>
           </div>
-          {brief[0] && (
-            <p className="canvas-brief-line">
-              {brief.map(item => `${item.no}${item.title ? `${item.title}：` : ''}${item.body}`).join(' ')}
-            </p>
+          {briefFullText && (
+            <div className="canvas-brief-row">
+              <p className={`canvas-brief-line${briefExpanded ? '' : ' is-clamped'}`}>{briefFullText}</p>
+              {briefFullText.length > 68 && (
+                <button
+                  type="button"
+                  className="canvas-brief-expand"
+                  onClick={() => setBriefExpanded(v => !v)}
+                >
+                  {briefExpanded ? '收起' : '展开'}
+                </button>
+              )}
+            </div>
           )}
         </header>
 
@@ -377,17 +432,26 @@ export default function DesignOverview() {
           ref={viewport}
           className={`canvas-viewport${panning ? ' is-dragging' : ''}`}
           onPointerDown={event => {
-            if ((event.target as HTMLElement).closest('button, a')) return
-            cameraMode.current = 'manual'
+            if (event.button !== 0 || (event.target as HTMLElement).closest('button, a')) return
             dragMoved.current = false
-            stopAnim()
+            const vpEl = event.currentTarget
+            const pointerId = event.pointerId
             const start = { x: event.clientX, y: event.clientY, vx: view.current.x, vy: view.current.y }
-            setPanning(true)
-            event.currentTarget.setPointerCapture(event.pointerId)
+            let captured = false
             const onMove = (m: PointerEvent) => {
               const dx = m.clientX - start.x
               const dy = m.clientY - start.y
-              if (Math.hypot(dx, dy) >= 5) dragMoved.current = true
+              if (!dragMoved.current) {
+                if (Math.hypot(dx, dy) < 5) return
+                dragMoved.current = true
+                cameraMode.current = 'manual'
+                stopAnim()
+                setPanning(true)
+                try {
+                  vpEl.setPointerCapture(pointerId)
+                  captured = true
+                } catch {}
+              }
               view.current = { ...view.current, x: start.vx + dx, y: start.vy + dy }
               applyView(false)
             }
@@ -395,6 +459,11 @@ export default function DesignOverview() {
               window.removeEventListener('pointermove', onMove)
               window.removeEventListener('pointerup', detach)
               window.removeEventListener('pointercancel', detach)
+              if (captured) {
+                try {
+                  vpEl.releasePointerCapture(pointerId)
+                } catch {}
+              }
               setPanning(false)
             }
             window.addEventListener('pointermove', onMove)
@@ -414,7 +483,7 @@ export default function DesignOverview() {
             <svg className="canvas-edges" width={layout.width} height={layout.height} aria-hidden="true">
               <defs>
                 <marker id="fdw-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#9ca3af" />
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
                 </marker>
               </defs>
               {flow.edges.map(edge => (
@@ -439,13 +508,16 @@ export default function DesignOverview() {
             {flow.screens.map(screen => {
               const node = layout.nodes.get(screen.id)
               if (!node) return null
+              const isFocused = focusedId === screen.id
+              const isErrorVariant = screen.variant?.includes('失败') || screen.variant?.includes('异常')
               return (
                 <article
                   key={screen.id}
-                  className={`canvas-node${enteringId === screen.id ? ' is-entering-target' : ''}`}
+                  className={`canvas-node${isFocused ? ' is-focused' : ''}${enteringId === screen.id ? ' is-entering-target' : ''}`}
                   style={{ left: node.x, top: node.y, width: node.w, height: node.h }}
                   onClick={event => {
                     if (dragMoved.current || (event.target as HTMLElement).closest('button, a')) return
+                    anchorId.current = screen.id
                     shell?.syncFocusedScreen(screen.id)
                   }}
                   onDoubleClick={event => {
@@ -457,9 +529,17 @@ export default function DesignOverview() {
                   <header className="canvas-node-head">
                     <span className="canvas-node-item">{chapterOfItem(flow.id, screen.item)?.no ?? screen.item}</span>
                     <span className="canvas-node-title">{screen.title}</span>
-                    {screen.variant && <span className="canvas-node-variant">{screen.variant}</span>}
+                    {screen.variant && (
+                      <span className={`canvas-node-variant${isErrorVariant ? ' is-error' : ''}`}>
+                        {screen.variant}
+                      </span>
+                    )}
                     <button type="button" className="canvas-enter-btn" onClick={() => openInPlay(flow.id, screen)}>
-                      ▶ 进入交互
+                      <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3.6 2.6 12.4 7.8l-3.8.9-1.7 3.7-3.3-9.8Z" />
+                        <path d="m9.4 9.4 2.8 2.8" />
+                      </svg>
+                      <span>进入交互</span>
                     </button>
                   </header>
                   <div className="canvas-board" style={{ width: BOARD_PX_W, height: node.boardH }}>
@@ -475,11 +555,32 @@ export default function DesignOverview() {
           </div>
         </div>
 
-        <div className="canvas-controls">
-          <button type="button" title="缩小" onClick={() => zoomBy(0.82)}>−</button>
-          <span ref={zoomLabel} className="canvas-zoom">100%</span>
-          <button type="button" title="放大" onClick={() => zoomBy(1.22)}>+</button>
-          <button type="button" title="铺满全部画板" onClick={() => fit(true)}>⛶</button>
+        <div className="canvas-controls" role="toolbar" aria-label="画布缩放控制">
+          <button type="button" title="缩小" aria-label="缩小画布" onClick={() => zoomBy(0.82)}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <path d="M3.5 8h9" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="canvas-zoom"
+            title="回到当前画板视角"
+            aria-label="重置为当前画板视角"
+            onClick={() => stepBackTo(focusedId, true)}
+          >
+            <span ref={zoomLabel}>100%</span>
+          </button>
+          <button type="button" title="放大" aria-label="放大画布" onClick={() => zoomBy(1.22)}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+              <path d="M8 3.5v9M3.5 8h9" />
+            </svg>
+          </button>
+          <span className="canvas-controls-sep" />
+          <button type="button" title="铺满全部画板" aria-label="铺满全部画板" onClick={() => fit(true)}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10" />
+            </svg>
+          </button>
         </div>
         <p className="canvas-hint">滚轮缩放 · 拖拽平移 · 双击画板进入交互 · 双击空白铺满</p>
       </div>

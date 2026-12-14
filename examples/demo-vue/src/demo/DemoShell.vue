@@ -158,8 +158,10 @@ function requestPlayScreen(featureId: string, screen: ScreenSpec) {
 
 function openCanvas(featureId: string, screenId?: string | null) {
   rememberedFeatureId.value = featureId
-  focusedScreenId.value = screenId ?? null
-  zoomOutFromScreenId.value = screenId ?? null
+  const flow = FLOWS.find(f => f.id === featureId) ?? FLOWS[0]
+  const resolvedId = screenId ?? orderedScreensForFlow(flow)[0]?.id ?? null
+  focusedScreenId.value = resolvedId
+  zoomOutFromScreenId.value = resolvedId
   void router.push({ path: '/design-overview', query: { feature: featureId } })
 }
 
@@ -169,7 +171,7 @@ function selectFeature(featureId: string) {
   const flow = FLOWS.find(f => f.id === featureId) ?? FLOWS[0]
   const first = orderedScreensForFlow(flow)[0]
   if (isCanvas.value) {
-    focusedScreenId.value = null
+    focusedScreenId.value = first?.id ?? null
     void router.replace({ path: '/design-overview', query: { feature: featureId } })
   } else if (first) {
     focusedScreenId.value = first.id
@@ -180,7 +182,7 @@ function selectFeature(featureId: string) {
 function selectPage(featureId: string, screen: ScreenSpec) {
   rememberedFeatureId.value = featureId
   if (isCanvas.value) {
-    if (focusedScreenId.value === screen.id) {
+    if ((focusedScreenId.value ?? playlist.value[0]?.id) === screen.id) {
       requestPlayScreen(featureId, screen)
       return
     }
@@ -243,7 +245,11 @@ function onRailBlur(event: FocusEvent) {
         <div class="demo-shell-head-top">
           <span class="demo-shell-doc" :title="PRD_TITLE">{{ PRD_TITLE }}</span>
           <button type="button" class="demo-shell-icon-btn" title="收起侧栏" aria-label="收起演示侧栏" @click="toggleCollapsed">
-            ◧
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="2.5" width="12" height="11" rx="2" />
+              <path d="M6 2.5v11" />
+              <path d="M11.1 6.2 9.3 8l1.8 1.8" />
+            </svg>
           </button>
         </div>
         <div class="demo-shell-modes" role="tablist" aria-label="演示形态">
@@ -254,7 +260,11 @@ function onRailBlur(event: FocusEvent) {
             :class="['demo-shell-mode-btn', { 'is-active': !isCanvas }]"
             @click="isCanvas && activeScreen && requestPlayScreen(activeFeatureId, activeScreen)"
           >
-            ▶ 播放
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3.6 2.6 12.4 7.8l-3.8.9-1.7 3.7-3.3-9.8Z" />
+              <path d="m9.4 9.4 2.8 2.8" />
+            </svg>
+            <span>交互</span>
           </button>
           <button
             type="button"
@@ -263,7 +273,13 @@ function onRailBlur(event: FocusEvent) {
             :class="['demo-shell-mode-btn', { 'is-active': isCanvas }]"
             @click="!isCanvas && openCanvas(activeFeatureId, activeScreen?.id ?? null)"
           >
-            ⊞ 画布
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.2" y="2.2" width="4.6" height="4.6" rx="1" />
+              <rect x="9.2" y="2.2" width="4.6" height="4.6" rx="1" />
+              <rect x="2.2" y="9.2" width="4.6" height="4.6" rx="1" />
+              <rect x="9.2" y="9.2" width="4.6" height="4.6" rx="1" />
+            </svg>
+            <span>画布</span>
           </button>
         </div>
       </div>
@@ -275,7 +291,7 @@ function onRailBlur(event: FocusEvent) {
 
       <ul class="demo-nav-list">
         <li v-for="item in FEATURES" :key="item.id" :class="['demo-nav-card', { 'is-active': item.id === activeFeatureId }]">
-          <button type="button" class="demo-nav-item" @click="selectFeature(item.id)">
+          <button type="button" class="demo-nav-item" :aria-expanded="item.id === activeFeatureId" @click="selectFeature(item.id)">
             <span class="demo-nav-chip">{{ item.no }}</span>
             <span class="demo-nav-copy">
               <span class="demo-nav-name">{{ item.label }} · {{ item.name }}</span>
@@ -284,12 +300,15 @@ function onRailBlur(event: FocusEvent) {
                 <span>{{ item.status }}</span>
               </span>
             </span>
+            <svg class="demo-nav-caret" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 4 4 4-4 4" />
+            </svg>
           </button>
 
           <div v-if="item.id === activeFeatureId && !isCanvas && currentBrief.length" class="demo-brief-box">
-            <button type="button" class="demo-brief-toggle" @click="briefOpen = !briefOpen">
+            <button type="button" class="demo-brief-toggle" :aria-expanded="briefOpen" @click="briefOpen = !briefOpen">
               <span>需求原文（{{ currentBrief.length }} 条）</span>
-              <span>{{ briefOpen ? '▴' : '▾' }}</span>
+              <span>{{ briefOpen ? '收起' : '展开' }}</span>
             </button>
             <ul v-if="briefOpen" class="demo-brief-list">
               <li v-for="(b, idx) in currentBrief" :key="idx">
@@ -303,6 +322,7 @@ function onRailBlur(event: FocusEvent) {
               <div class="demo-chapter-head">
                 <span class="demo-chapter-no">{{ chapter.no }}</span>
                 <span>{{ chapter.title }}</span>
+                <span class="demo-chapter-count">{{ chapterScreens(activeFlow, chapter).length }}</span>
               </div>
               <ul class="demo-pages">
                 <li v-for="screen in chapterScreens(activeFlow, chapter)" :key="screen.id" class="demo-page-row">
@@ -310,22 +330,30 @@ function onRailBlur(event: FocusEvent) {
                     type="button"
                     :class="[
                       'demo-page-btn',
-                      { 'is-active': isCanvas ? focusedScreenId === screen.id : activeScreen?.id === screen.id && !offTrack },
+                      {
+                        'is-active': isCanvas
+                          ? (focusedScreenId ?? playlist[0]?.id) === screen.id
+                          : activeScreen?.id === screen.id && !offTrack,
+                      },
                     ]"
-                    :title="isCanvas && focusedScreenId === screen.id ? '再次点击进入播放' : screen.note"
+                    :title="isCanvas && (focusedScreenId ?? playlist[0]?.id) === screen.id ? '再次点击进入交互' : screen.note"
                     @click="selectPage(item.id, screen)"
                   >
                     <span class="demo-page-dot" />
-                    <span>{{ screen.title }}</span>
+                    <span class="demo-page-btn-label">{{ screen.title }}</span>
                   </button>
                   <button
                     v-if="isCanvas"
                     type="button"
                     class="demo-page-play"
-                    title="进入播放"
+                    title="进入交互"
+                    :aria-label="`进入 ${screen.title} 交互`"
                     @click="requestPlayScreen(item.id, screen)"
                   >
-                    ▶
+                    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3.6 2.6 12.4 7.8l-3.8.9-1.7 3.7-3.3-9.8Z" />
+                      <path d="m9.4 9.4 2.8 2.8" />
+                    </svg>
                   </button>
                 </li>
               </ul>
@@ -344,20 +372,45 @@ function onRailBlur(event: FocusEvent) {
       :class="['demo-shell-rail', { 'is-hidden': !railVisible }]"
       role="toolbar"
       aria-label="演示快捷栏"
+      :aria-hidden="!railVisible"
       @pointerenter="onRailEnter"
       @pointerleave="onRailLeave"
       @focusin="onRailFocus"
       @focusout="onRailBlur"
     >
-      <button type="button" class="demo-shell-icon-btn" title="展开侧栏" @click="toggleCollapsed">◨</button>
+      <button
+        type="button"
+        class="demo-shell-icon-btn"
+        title="展开侧栏"
+        aria-label="展开演示侧栏"
+        :tabindex="railVisible ? 0 : -1"
+        @click="toggleCollapsed"
+      >
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="2.5" width="12" height="11" rx="2" />
+          <path d="M6 2.5v11" />
+          <path d="M9.5 6.2 11.3 8l-1.8 1.8" />
+        </svg>
+      </button>
       <span class="demo-shell-rail-sep" />
       <button
         type="button"
         class="demo-shell-icon-btn"
-        :title="isCanvas ? '切到播放' : '切到画布'"
+        :title="isCanvas ? '切到交互' : '切到画布'"
+        :aria-label="isCanvas ? '切换到交互模式' : '切换到画布模式'"
+        :tabindex="railVisible ? 0 : -1"
         @click="isCanvas ? (activeScreen && requestPlayScreen(activeFeatureId, activeScreen)) : openCanvas(activeFeatureId, activeScreen?.id ?? null)"
       >
-        {{ isCanvas ? '▶' : '⊞' }}
+        <svg v-if="isCanvas" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.6 2.6 12.4 7.8l-3.8.9-1.7 3.7-3.3-9.8Z" />
+          <path d="m9.4 9.4 2.8 2.8" />
+        </svg>
+        <svg v-else width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.2" y="2.2" width="4.6" height="4.6" rx="1" />
+          <rect x="9.2" y="2.2" width="4.6" height="4.6" rx="1" />
+          <rect x="2.2" y="9.2" width="4.6" height="4.6" rx="1" />
+          <rect x="9.2" y="9.2" width="4.6" height="4.6" rx="1" />
+        </svg>
       </button>
     </div>
   </div>

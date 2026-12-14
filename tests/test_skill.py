@@ -163,10 +163,10 @@ class SkillPackageTests(unittest.TestCase):
         ):
             self.assertTrue((SKILL_ROOT / rel).is_file(), f"缺少预设样例文件：{rel}")
         spec_text = (SKILL_ROOT / "references" / "demo-prototype.md").read_text(encoding="utf-8")
-        for keyword in ("React", "Vue", "播放", "画布", "flows.ts", "DemoShell", "demo-ui=0", "finalize_single_html.mjs"):
+        for keyword in ("React", "Vue", "交互", "画布", "flows.ts", "DemoShell", "demo-ui=0", "finalize_single_html.mjs"):
             self.assertIn(keyword, spec_text)
         readme = (SKILL_ROOT / "assets" / "templates" / "demo-readme.md").read_text(encoding="utf-8")
-        self.assertIn("播放", readme)
+        self.assertIn("交互", readme)
         self.assertIn("画布", readme)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for finalize_single_html tests")

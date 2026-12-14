@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "frontend-design-workflow 预设参考 Demo（Vue 3 + 播放/画布双形态 + 单 HTML 打包）",
+  "description": "frontend-design-workflow 预设参考 Demo（Vue 3 + 交互/画布双形态 + 单 HTML 打包）",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

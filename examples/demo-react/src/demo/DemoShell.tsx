@@ -31,6 +31,44 @@ function readCollapsed() {
   }
 }
 
+function SidebarIcon({ collapsed }: { collapsed?: boolean }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="2.5" width="12" height="11" rx="2" />
+      <path d="M6 2.5v11" />
+      {collapsed ? <path d="M9.5 6.2 11.3 8l-1.8 1.8" /> : <path d="M11.1 6.2 9.3 8l1.8 1.8" />}
+    </svg>
+  )
+}
+
+function InteractiveIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.6 2.6 12.4 7.8l-3.8.9-1.7 3.7-3.3-9.8Z" />
+      <path d="m9.4 9.4 2.8 2.8" />
+    </svg>
+  )
+}
+
+function CanvasIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.2" y="2.2" width="4.6" height="4.6" rx="1" />
+      <rect x="9.2" y="2.2" width="4.6" height="4.6" rx="1" />
+      <rect x="2.2" y="9.2" width="4.6" height="4.6" rx="1" />
+      <rect x="9.2" y="9.2" width="4.6" height="4.6" rx="1" />
+    </svg>
+  )
+}
+
+function ChevronIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m6 4 4 4-4 4" />
+    </svg>
+  )
+}
+
 export default function DemoShell({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
@@ -152,8 +190,10 @@ export default function DemoShell({ children }: { children: ReactNode }) {
 
   const openCanvas = useCallback((featureId: string, screenId?: string | null) => {
     setRememberedFeatureId(featureId)
-    setFocusedScreenId(screenId ?? null)
-    setZoomOutFromScreenId(screenId ?? null)
+    const flow = FLOWS.find(f => f.id === featureId) ?? FLOWS[0]
+    const resolvedId = screenId ?? orderedScreensForFlow(flow)[0]?.id ?? null
+    setFocusedScreenId(resolvedId)
+    setZoomOutFromScreenId(resolvedId)
     navigate(`/design-overview?feature=${encodeURIComponent(featureId)}`)
   }, [navigate])
 
@@ -163,7 +203,7 @@ export default function DemoShell({ children }: { children: ReactNode }) {
     const flow = FLOWS.find(f => f.id === featureId) ?? FLOWS[0]
     const first = orderedScreensForFlow(flow)[0]
     if (isCanvas) {
-      setFocusedScreenId(null)
+      setFocusedScreenId(first?.id ?? null)
       navigate(`/design-overview?feature=${encodeURIComponent(featureId)}`, { replace: true })
     } else if (first) {
       setFocusedScreenId(first.id)
@@ -212,7 +252,7 @@ export default function DemoShell({ children }: { children: ReactNode }) {
               <div className="demo-shell-head-top">
                 <span className="demo-shell-doc" title={PRD_TITLE}>{PRD_TITLE}</span>
                 <button type="button" className="demo-shell-icon-btn" title="收起侧栏" aria-label="收起演示侧栏" onClick={toggleCollapsed}>
-                  ◧
+                  <SidebarIcon />
                 </button>
               </div>
               <div className="demo-shell-modes" role="tablist" aria-label="演示形态">
@@ -227,7 +267,8 @@ export default function DemoShell({ children }: { children: ReactNode }) {
                     if (target) requestPlayScreen(activeFeatureId, target)
                   }}
                 >
-                  ▶ 播放
+                  <InteractiveIcon size={12} />
+                  <span>交互</span>
                 </button>
                 <button
                   type="button"
@@ -238,7 +279,8 @@ export default function DemoShell({ children }: { children: ReactNode }) {
                     if (!isCanvas) openCanvas(activeFeatureId, activeScreen?.id ?? null)
                   }}
                 >
-                  ⊞ 画布
+                  <CanvasIcon size={12} />
+                  <span>画布</span>
                 </button>
               </div>
             </div>
@@ -254,7 +296,12 @@ export default function DemoShell({ children }: { children: ReactNode }) {
                 const chapters = PRD_CHAPTERS[item.id] ?? []
                 return (
                   <li key={item.id} className={`demo-nav-card${selected ? ' is-active' : ''}`}>
-                    <button type="button" className="demo-nav-item" onClick={() => selectFeature(item.id)}>
+                    <button
+                      type="button"
+                      className="demo-nav-item"
+                      aria-expanded={selected}
+                      onClick={() => selectFeature(item.id)}
+                    >
                       <span className="demo-nav-chip">{item.no}</span>
                       <span className="demo-nav-copy">
                         <span className="demo-nav-name">{item.label} · {item.name}</span>
@@ -263,13 +310,19 @@ export default function DemoShell({ children }: { children: ReactNode }) {
                           <span>{item.status}</span>
                         </span>
                       </span>
+                      <ChevronIcon className="demo-nav-caret" />
                     </button>
 
                     {selected && !isCanvas && currentBrief.length > 0 && (
                       <div className="demo-brief-box">
-                        <button type="button" className="demo-brief-toggle" onClick={() => setBriefOpen(v => !v)}>
+                        <button
+                          type="button"
+                          className="demo-brief-toggle"
+                          aria-expanded={briefOpen}
+                          onClick={() => setBriefOpen(v => !v)}
+                        >
                           <span>需求原文（{currentBrief.length} 条）</span>
-                          <span>{briefOpen ? '▴' : '▾'}</span>
+                          <span>{briefOpen ? '收起' : '展开'}</span>
                         </button>
                         {briefOpen && (
                           <ul className="demo-brief-list">
@@ -293,31 +346,33 @@ export default function DemoShell({ children }: { children: ReactNode }) {
                               <div className="demo-chapter-head">
                                 <span className="demo-chapter-no">{chapter.no}</span>
                                 <span>{chapter.title}</span>
+                                <span className="demo-chapter-count">{pages.length}</span>
                               </div>
                               <ul className="demo-pages">
                                 {pages.map(screen => {
                                   const isCurrent = isCanvas
-                                    ? focusedScreenId === screen.id
+                                    ? (focusedScreenId ?? playlist[0]?.id) === screen.id
                                     : activeScreen?.id === screen.id && !offTrack
                                   return (
                                     <li key={screen.id} className="demo-page-row">
                                       <button
                                         type="button"
                                         className={`demo-page-btn${isCurrent ? ' is-active' : ''}`}
-                                        title={isCanvas && isCurrent ? '再次点击进入播放' : screen.note}
+                                        title={isCanvas && isCurrent ? '再次点击进入交互' : screen.note}
                                         onClick={() => selectPage(item.id, screen)}
                                       >
                                         <span className="demo-page-dot" />
-                                        <span>{screen.title}</span>
+                                        <span className="demo-page-btn-label">{screen.title}</span>
                                       </button>
                                       {isCanvas && (
                                         <button
                                           type="button"
                                           className="demo-page-play"
-                                          title="进入播放"
+                                          title="进入交互"
+                                          aria-label={`进入 ${screen.title} 交互`}
                                           onClick={() => requestPlayScreen(item.id, screen)}
                                         >
-                                          ▶
+                                          <InteractiveIcon size={11} />
                                         </button>
                                       )}
                                     </li>
@@ -343,6 +398,7 @@ export default function DemoShell({ children }: { children: ReactNode }) {
             className={`demo-shell-rail${railVisible ? '' : ' is-hidden'}`}
             role="toolbar"
             aria-label="演示快捷栏"
+            aria-hidden={!railVisible}
             onPointerEnter={() => {
               railHoveredRef.current = true
               clearRailTimer()
@@ -364,14 +420,23 @@ export default function DemoShell({ children }: { children: ReactNode }) {
               }
             }}
           >
-            <button type="button" className="demo-shell-icon-btn" title="展开侧栏" onClick={toggleCollapsed}>
-              ◨
+            <button
+              type="button"
+              className="demo-shell-icon-btn"
+              title="展开侧栏"
+              aria-label="展开演示侧栏"
+              tabIndex={railVisible ? 0 : -1}
+              onClick={toggleCollapsed}
+            >
+              <SidebarIcon collapsed />
             </button>
             <span className="demo-shell-rail-sep" />
             <button
               type="button"
               className="demo-shell-icon-btn"
-              title={isCanvas ? '切到播放' : '切到画布'}
+              title={isCanvas ? '切到交互' : '切到画布'}
+              aria-label={isCanvas ? '切换到交互模式' : '切换到画布模式'}
+              tabIndex={railVisible ? 0 : -1}
               onClick={() => {
                 if (isCanvas) {
                   const target = activeScreen ?? playlist[0]
@@ -381,7 +446,7 @@ export default function DemoShell({ children }: { children: ReactNode }) {
                 }
               }}
             >
-              {isCanvas ? '▶' : '⊞'}
+              {isCanvas ? <InteractiveIcon size={13} /> : <CanvasIcon size={13} />}
             </button>
           </div>
         )}

@@ -10,7 +10,7 @@ export interface ScreenSpec {
   variant?: string
   note: string
   path: string
-  /** 播放态直达路由（可带 query 表达特殊状态）；省略时默认使用 path。 */
+  /** 交互态直达路由（可带 query 表达特殊状态）；省略时默认使用 path。 */
   href?: string
   match?: string
   col: number
