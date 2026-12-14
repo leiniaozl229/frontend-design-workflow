@@ -1,0 +1,251 @@
+:root {
+  --app-bg: #f6f7fb;
+  --app-card: #ffffff;
+  --app-border: #e5e7eb;
+  --app-text: #111827;
+  --app-muted: #6b7280;
+  --app-primary: #4f19fd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  font-family: 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--app-text);
+  background: var(--app-bg);
+}
+
+.sample-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--app-bg);
+}
+
+.sample-topnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--app-border);
+  background: var(--app-card);
+}
+
+.sample-brand {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--app-primary);
+}
+
+.sample-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #f0ecff;
+  color: var(--app-primary);
+  font-size: 12px;
+}
+
+.sample-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sample-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 184px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--app-border);
+  background: var(--app-card);
+}
+
+.sample-sidebar a {
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: #374151;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.sample-sidebar a:hover {
+  background: #f3f4f6;
+}
+
+.sample-sidebar a.is-active {
+  background: #f0ecff;
+  color: var(--app-primary);
+  font-weight: 600;
+}
+
+.sample-main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 28px;
+}
+
+.sample-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.sample-head h1 {
+  margin: 4px 0;
+  font-size: 20px;
+}
+
+.sample-head p {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.sample-back {
+  color: var(--app-primary);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.sample-toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.sample-input,
+.sample-select,
+.sample-textarea {
+  padding: 7px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--app-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.sample-input {
+  min-width: 220px;
+}
+
+.sample-btn {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--app-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sample-btn.primary {
+  border-color: var(--app-primary);
+  background: var(--app-primary);
+  color: #ffffff;
+}
+
+.sample-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--app-card);
+  font-size: 13px;
+}
+
+.sample-table th,
+.sample-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  text-align: left;
+}
+
+.sample-table th {
+  background: #f9fafb;
+  color: var(--app-muted);
+  font-weight: 600;
+}
+
+.sample-link {
+  color: var(--app-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sample-sub {
+  color: var(--app-muted);
+  font-size: 12px;
+}
+
+.sample-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sample-tag.published {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.sample-tag.draft {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.sample-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.sample-alert.info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.sample-alert.error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.sample-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  padding: 20px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-card);
+}
+
+.sample-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}

@@ -1,0 +1,23 @@
+{
+  "name": "fdw-demo-vue",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "frontend-design-workflow 预设参考 Demo（Vue 3 + 播放/画布双形态 + 单 HTML 打包）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "vite build --mode demo && node ../../scripts/finalize_single_html.mjs --dir dist-demo --output dist-demo/demo-vue.html --strict-assets",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11",
+    "vite-plugin-singlefile": "^2.3.3"
+  }
+}

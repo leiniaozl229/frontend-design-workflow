@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the demo-kit task list from the 任务清单 table in a plan.md."""
+"""Generate demo plan JSON from the 任务清单 table in a plan.md."""
 
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ def build_plan(plan_path: Path, source_label: str | None = None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="从 plan.md 的任务清单生成 demo-kit 使用的需求数据。")
+    parser = argparse.ArgumentParser(description="从 plan.md 的任务清单生成功能 demo 使用的需求数据。")
     parser.add_argument("--plan", required=True, help="plan.md 路径")
     parser.add_argument("--output", help="输出文件；省略时输出到标准输出")
     parser.add_argument("--format", choices=("json", "global"), default="json",

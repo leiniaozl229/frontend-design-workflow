@@ -135,24 +135,71 @@ class SkillPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
             for idx, path in enumerate(targets):
                 py_compile.compile(str(path), cfile=str(Path(tmp) / f"mod_{idx}.pyc"), doraise=True)
-        scripts = [SKILL_ROOT / "assets" / "templates" / "browser-check.example.mjs",
-                   SKILL_ROOT / "assets" / "demo-kit" / "demo-kit.js"]
+        scripts = [
+            SKILL_ROOT / "assets" / "templates" / "browser-check.example.mjs",
+            SKILL_ROOT / "scripts" / "finalize_single_html.mjs",
+        ]
         node = shutil.which("node")
         if node:
             for script in scripts:
                 check = subprocess.run([node, "--check", str(script)], capture_output=True, text=True, check=False)
                 self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
 
-    def test_demo_kit_package(self) -> None:
-        kit = SKILL_ROOT / "assets" / "demo-kit"
-        for name in ("demo-kit.js", "demo-kit.d.ts", "README.md", "example.html"):
-            self.assertGreater((kit / name).stat().st_size, 0, name)
-        source = (kit / "demo-kit.js").read_text(encoding="utf-8")
-        self.assertIn("global.DemoKit = { createDemo, getVariant", source)
-        self.assertNotRegex(source, r"(?m)^\s*(import|export)\s", "demo-kit 需保持经典脚本，便于 file:// 与单 HTML 内联")
-        example = (kit / "example.html").read_text(encoding="utf-8")
-        self.assertIn('<script src="demo-kit.js"></script>', example)
-        self.assertIn("DemoKit.createDemo", example)
+    def test_demo_prototype_spec_is_framework_native_and_clean(self) -> None:
+        self.assertFalse((SKILL_ROOT / "assets" / "demo-kit").exists(), "旧原生 demo-kit 应已移除")
+        self.assertFalse((SKILL_ROOT / "scripts" / "demo_verify.mjs").exists(), "旧脚本回放校验应已移除")
+        self.assertTrue((SKILL_ROOT / "scripts" / "finalize_single_html.mjs").is_file())
+        for rel in (
+            "examples/demo-react/package.json",
+            "examples/demo-react/vite.config.ts",
+            "examples/demo-react/src/demo/flows.ts",
+            "examples/demo-react/src/demo/DemoShell.tsx",
+            "examples/demo-react/src/pages/DesignOverview.tsx",
+            "examples/demo-vue/package.json",
+            "examples/demo-vue/vite.config.ts",
+            "examples/demo-vue/src/demo/flows.ts",
+            "examples/demo-vue/src/demo/DemoShell.vue",
+            "examples/demo-vue/src/pages/DesignOverview.vue",
+        ):
+            self.assertTrue((SKILL_ROOT / rel).is_file(), f"缺少预设样例文件：{rel}")
+        spec_text = (SKILL_ROOT / "references" / "demo-prototype.md").read_text(encoding="utf-8")
+        for keyword in ("React", "Vue", "播放", "画布", "flows.ts", "DemoShell", "demo-ui=0", "finalize_single_html.mjs"):
+            self.assertIn(keyword, spec_text)
+        readme = (SKILL_ROOT / "assets" / "templates" / "demo-readme.md").read_text(encoding="utf-8")
+        self.assertIn("播放", readme)
+        self.assertIn("画布", readme)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for finalize_single_html tests")
+    def test_finalize_single_html_inlines_assets_and_moves_script(self) -> None:
+        script = SKILL_ROOT / "scripts" / "finalize_single_html.mjs"
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            dist = Path(tmp) / "dist-demo"
+            (dist / "icons").mkdir(parents=True)
+            (dist / "favicon.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'></svg>", encoding="utf-8")
+            (dist / "icons" / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+            (dist / "index.html").write_text(
+                '<!doctype html><html><head>'
+                '<link rel="icon" href="./favicon.svg">'
+                '<script type="module" crossorigin>const base = import.meta.url; window.__img = "icons/logo.png";</script>'
+                '</head><body><div id="root"></div></body></html>\n',
+                encoding="utf-8",
+            )
+            exported = Path(tmp) / "out" / "app-demo.html"
+            proc = subprocess.run(
+                ["node", str(script), "--dir", str(dist), "--output", str(exported)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertTrue(exported.is_file())
+            result = exported.read_text(encoding="utf-8")
+            self.assertIn("data:image/svg+xml;base64,", result)
+            self.assertIn("data:image/png;base64,", result)
+            self.assertNotIn("type=\"module\"", result)
+            self.assertNotIn("import.meta.url", result)
+            self.assertIn("document.baseURI", result)
+            self.assertLess(result.index('<div id="root"></div>'), result.index("<script>const base = document.baseURI"))
+            self.assertFalse((dist / "favicon.svg").exists())
+            self.assertFalse((dist / "icons").exists())
 
     def test_setup_agents_for_each_harness(self) -> None:
         expected = {

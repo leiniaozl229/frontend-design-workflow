@@ -3,7 +3,7 @@ name: frontend-design-workflow
 description: >-
   多场景前端 UI/UX 设计、需求拆分、独立审查与参考驱动迭代工作流。
   当用户请求拆分前端 PRD 需求、核实现状并生成任务清单（plan），或仅输出 UI/UX 设计契约、交互原型，
-  或制作功能演示 demo / 多方案对比原型（可播放、切换方案、可关联需求清单，打包为单 HTML）（design），
+  或制作功能演示 demo / 多方案对比原型（React / Vue 播放与画布双形态、关联需求清单）（design），
   或单独执行视觉走查、前端代码/diff 审核、功能/构建 QA 验收（review），
   或启动有预算的多智能体持续迭代闭环（iterate）时使用；需求可来自本地 Markdown、飞书文档或其他在线文档。
   当用户仅要求修改单行文案、修复简单明确 Bug、回答普通前端技术问题，或制作与现有前端项目无关的独立落地页、幻灯片，且未要求走需求拆分、设计、独立审查或迭代流程时不要触发。
@@ -18,7 +18,7 @@ description: >-
 | 场景 | 典型用户意图 | 是否启动 `iterate.py` | 业务源码权限 | 必读规程 |
 | --- | --- | --- | --- | --- |
 | **1. 需求拆分 (`plan`)** | 拆 PRD、核实现状、拍改前基线图、生成任务清单和 Brief | **否** | **只读**（原型放需求目录；经确认的功能 demo 只写单独的 demo 分支） | [references/mode-plan.md](references/mode-plan.md) |
-| **2. 纯 UI/UX 设计 (`design`)** | 出设计方案、设计契约、验收条目、参考分析、交互原型，或可播放（默认不自动播放，点击播放键才开始）、可切换多方案的单 HTML 功能 demo | **否** | **只读**（原型放设计目录；功能 demo 只写单独的 demo 分支） | [references/mode-design.md](references/mode-design.md) |
+| **2. 纯 UI/UX 设计 (`design`)** | 出设计方案、设计契约、验收条目、参考分析、交互原型，或基于 React / Vue 的播放 + 画布双形态功能 demo（可按需对比多方案） | **否** | **只读**（原型放设计目录；功能 demo 只写单独的 demo 分支） | [references/mode-design.md](references/mode-design.md) |
 | **3. 独立审查 (`review`)** | 单独视觉审查（`visual`）、代码/diff 审核（`code`）、功能/构建 QA（`qa`）或联合审查（`all`） | **否** | **只读**（只出报告，不顺手改代码） | [references/mode-review.md](references/mode-review.md) |
 | **4. 完整迭代 (`iterate`)** | 按流程设计、实现、截图并持续多轮验收直到收敛 | **是** | 仅 `frontend_builder` 可写 | [references/mode-iterate.md](references/mode-iterate.md) |
 
@@ -58,7 +58,7 @@ description: >-
 3. **证据真实性**：实际打开浏览器、查看截图或执行命令后，才能声明通过；截图与日志必须真实非空。未运行或工具受阻的项目如实标为未验证/阻塞，不编造线程 ID、截图或日志。
 4. **产品语言表达**：需求清单、设计契约、验收条目与审查报告正文使用产品与设计语言；仅当技术事实改变用户可见行为、范围、依赖或验收条件时写入正文说明影响，其余工程细节留在交接与证据目录。
 5. **输入来源可追溯**：需求、PRD 或设计说明来自本地 Markdown、飞书文档、其他在线文档或对话时，先按 [需求输入来源与快照规程](references/input-sources.md) 落成场景目录下的 `sources/` 快照并登记来源与版本，再开始拆分、设计或审查。
-6. **功能 demo**：需要在真实项目里制作可播放（点击播放键才播放）、可切换多方案并打包为单 HTML 的 demo 时，按 [功能 Demo 与多方案演示规程](references/demo-prototype.md) 执行：先判断是否值得做、做到哪一档（默认轻量：单一方案、1–3 个关键场景），与用户确认后再开工。播放外壳使用内置的 [demo-kit](assets/demo-kit/README.md)；有 `plan.md` 时用 `scripts/plan_to_demo.py` 生成需求数据，demo 内可按任务查看需求并播放对应场景。
+6. **功能 demo**：需要在真实项目里用 React / Vue 制作播放 + 画布双形态（可按需多方案对比）的功能 demo 时，按 [功能 Demo 与双形态演示规程](references/demo-prototype.md) 执行：先判断是否值得做、做到哪一档（默认轻量），与用户确认后再在单独 demo 分支开工。同一份声明式页面清单同时驱动播放态（默认，1:1 真实可交互）与画布态（辅助总览），不写 DOM 脚本与元素高亮；有 `plan.md` 时用 `scripts/plan_to_demo.py` 生成 `plan.json`；构建/打包优先遵循项目约定，需要离线单 HTML 交付包时可参考规程并用内置 `scripts/finalize_single_html.mjs` 收口。
 7. **视觉依据**：设计或视觉审查时，优先遵循业务仓库根目录的 `DESIGN.md`；业务仓库没有 `DESIGN.md` 时，参考本 Skill 内置的 [references/visual-principles.md](references/visual-principles.md)。
 
 ## 新项目装配（可选）
