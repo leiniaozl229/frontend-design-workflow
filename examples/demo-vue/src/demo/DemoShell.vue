@@ -19,10 +19,32 @@ import { DEMO_SHELL_KEY, type CanvasEnterPlayHandler } from './shell-context'
 import './demo-shell.css'
 
 const COLLAPSED_KEY = 'fdw-demo-shell-collapsed'
+const WIDTH_KEY = 'fdw-demo-shell-width'
+const DEFAULT_SIDEBAR_WIDTH = 276
+const MIN_SIDEBAR_WIDTH = 220
+const MAX_SIDEBAR_WIDTH = 520
+const MIN_STAGE_WIDTH = 360
+const KEYBOARD_RESIZE_STEP = 16
 const RAIL_INITIAL_HIDE_MS = 2200
 const RAIL_LEAVE_HIDE_MS = 900
 const RAIL_HOTZONE_X = 116
 const RAIL_HOTZONE_Y = 56
+
+function clampSidebarWidth(width: number): number {
+  const viewportCap = typeof window !== 'undefined'
+    ? Math.max(MIN_SIDEBAR_WIDTH, window.innerWidth - MIN_STAGE_WIDTH)
+    : MAX_SIDEBAR_WIDTH
+  const upper = Math.min(MAX_SIDEBAR_WIDTH, viewportCap)
+  return Math.round(Math.min(Math.max(width, MIN_SIDEBAR_WIDTH), upper))
+}
+
+function readSidebarWidth(): number {
+  try {
+    const raw = Number(window.sessionStorage.getItem(WIDTH_KEY))
+    if (Number.isFinite(raw) && raw > 0) return clampSidebarWidth(raw)
+  } catch {}
+  return DEFAULT_SIDEBAR_WIDTH
+}
 
 function readCollapsed() {
   try {
@@ -39,6 +61,8 @@ const hidden = computed(() => route.query['demo-ui'] === '0')
 const isCanvas = computed(() => route.path === '/design-overview')
 
 const collapsed = ref(readCollapsed())
+const sidebarWidth = ref(readSidebarWidth())
+const resizing = ref(false)
 const railVisible = ref(true)
 const rememberedFeatureId = ref(FEATURES[0]?.id ?? 'Feature 1')
 const focusedScreenId = ref<string | null>(null)
@@ -94,8 +118,69 @@ watch(
   { immediate: true },
 )
 
+function onWindowResize() {
+  sidebarWidth.value = clampSidebarWidth(sidebarWidth.value)
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', onWindowResize, { passive: true })
+}
+
+function persistSidebarWidth(nextWidth: number) {
+  const clamped = clampSidebarWidth(nextWidth)
+  sidebarWidth.value = clamped
+  try {
+    window.sessionStorage.setItem(WIDTH_KEY, String(clamped))
+  } catch {}
+}
+
+let activeResizeCleanup: (() => void) | null = null
+
+function startResize(event: PointerEvent) {
+  if (event.button !== 0) return
+  event.preventDefault()
+  const startX = event.clientX
+  const startWidth = sidebarWidth.value
+  resizing.value = true
+
+  const onMove = (moveEvent: PointerEvent) => {
+    sidebarWidth.value = clampSidebarWidth(startWidth + (moveEvent.clientX - startX))
+  }
+  const onFinish = (upEvent: PointerEvent) => {
+    cleanup()
+    persistSidebarWidth(startWidth + (upEvent.clientX - startX))
+  }
+  const cleanup = () => {
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', onFinish)
+    window.removeEventListener('pointercancel', onFinish)
+    resizing.value = false
+    activeResizeCleanup = null
+  }
+  activeResizeCleanup?.()
+  activeResizeCleanup = cleanup
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', onFinish)
+  window.addEventListener('pointercancel', onFinish)
+}
+
+function onResizerKeyDown(event: KeyboardEvent) {
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    persistSidebarWidth(sidebarWidth.value - KEYBOARD_RESIZE_STEP)
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault()
+    persistSidebarWidth(sidebarWidth.value + KEYBOARD_RESIZE_STEP)
+  } else if (event.key === 'Home') {
+    event.preventDefault()
+    persistSidebarWidth(DEFAULT_SIDEBAR_WIDTH)
+  }
+}
+
 onBeforeUnmount(() => {
   window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('resize', onWindowResize)
+  activeResizeCleanup?.()
   clearRailTimer()
 })
 
@@ -239,8 +324,8 @@ function onRailBlur(event: FocusEvent) {
 
 <template>
   <slot v-if="hidden" />
-  <div v-else class="demo-shell">
-    <aside v-if="!collapsed" class="demo-shell-sidebar" aria-label="演示与需求清单">
+  <div v-else :class="['demo-shell', { 'is-resizing': resizing }]">
+    <aside v-if="!collapsed" class="demo-shell-sidebar" aria-label="演示与需求清单" :style="{ width: `${sidebarWidth}px` }">
       <div class="demo-shell-head">
         <div class="demo-shell-head-top">
           <span class="demo-shell-doc" :title="PRD_TITLE">{{ PRD_TITLE }}</span>
@@ -361,6 +446,20 @@ function onRailBlur(event: FocusEvent) {
           </ul>
         </li>
       </ul>
+      <div
+        :class="['demo-shell-resizer', { 'is-active': resizing }]"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="拖拽调整侧栏宽度（双击恢复默认）"
+        :aria-valuemin="MIN_SIDEBAR_WIDTH"
+        :aria-valuemax="MAX_SIDEBAR_WIDTH"
+        :aria-valuenow="sidebarWidth"
+        tabindex="0"
+        title="拖拽调整宽度，双击恢复默认"
+        @pointerdown="startResize"
+        @dblclick="persistSidebarWidth(DEFAULT_SIDEBAR_WIDTH)"
+        @keydown="onResizerKeyDown"
+      />
     </aside>
 
     <div :class="['demo-shell-stage', { 'is-canvas': isCanvas }]">

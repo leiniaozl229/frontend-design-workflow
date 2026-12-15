@@ -18,10 +18,32 @@ import { DemoShellContext, type CanvasEnterPlayHandler } from './shell-context'
 import './demo-shell.css'
 
 const COLLAPSED_KEY = 'fdw-demo-shell-collapsed'
+const WIDTH_KEY = 'fdw-demo-shell-width'
+const DEFAULT_SIDEBAR_WIDTH = 276
+const MIN_SIDEBAR_WIDTH = 220
+const MAX_SIDEBAR_WIDTH = 520
+const MIN_STAGE_WIDTH = 360
+const KEYBOARD_RESIZE_STEP = 16
 const RAIL_INITIAL_HIDE_MS = 2200
 const RAIL_LEAVE_HIDE_MS = 900
 const RAIL_HOTZONE_X = 116
 const RAIL_HOTZONE_Y = 56
+
+function clampSidebarWidth(width: number): number {
+  const viewportCap = typeof window !== 'undefined'
+    ? Math.max(MIN_SIDEBAR_WIDTH, window.innerWidth - MIN_STAGE_WIDTH)
+    : MAX_SIDEBAR_WIDTH
+  const upper = Math.min(MAX_SIDEBAR_WIDTH, viewportCap)
+  return Math.round(Math.min(Math.max(width, MIN_SIDEBAR_WIDTH), upper))
+}
+
+function readSidebarWidth(): number {
+  try {
+    const raw = Number(window.sessionStorage.getItem(WIDTH_KEY))
+    if (Number.isFinite(raw) && raw > 0) return clampSidebarWidth(raw)
+  } catch {}
+  return DEFAULT_SIDEBAR_WIDTH
+}
 
 function readCollapsed() {
   try {
@@ -78,6 +100,8 @@ export default function DemoShell({ children }: { children: ReactNode }) {
   const isCanvas = location.pathname === '/design-overview'
 
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth)
+  const [resizing, setResizing] = useState(false)
   const [railVisible, setRailVisible] = useState(true)
   const [rememberedFeatureId, setRememberedFeatureId] = useState(FEATURES[0]?.id ?? 'Feature 1')
   const [focusedScreenId, setFocusedScreenId] = useState<string | null>(null)
@@ -147,6 +171,57 @@ export default function DemoShell({ children }: { children: ReactNode }) {
       return next
     })
   }, [])
+
+  const persistSidebarWidth = useCallback((nextWidth: number) => {
+    const clamped = clampSidebarWidth(nextWidth)
+    setSidebarWidth(clamped)
+    try {
+      window.sessionStorage.setItem(WIDTH_KEY, String(clamped))
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    const onWindowResize = () => setSidebarWidth(current => clampSidebarWidth(current))
+    window.addEventListener('resize', onWindowResize, { passive: true })
+    return () => window.removeEventListener('resize', onWindowResize)
+  }, [])
+
+  const startResize = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const startX = event.clientX
+    const startWidth = sidebarWidth
+    setResizing(true)
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      setSidebarWidth(clampSidebarWidth(startWidth + (moveEvent.clientX - startX)))
+    }
+
+    const finishResize = (upEvent: PointerEvent) => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', finishResize)
+      window.removeEventListener('pointercancel', finishResize)
+      setResizing(false)
+      persistSidebarWidth(startWidth + (upEvent.clientX - startX))
+    }
+
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', finishResize)
+    window.addEventListener('pointercancel', finishResize)
+  }, [persistSidebarWidth, sidebarWidth])
+
+  const onResizerKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      persistSidebarWidth(sidebarWidth - KEYBOARD_RESIZE_STEP)
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      persistSidebarWidth(sidebarWidth + KEYBOARD_RESIZE_STEP)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      persistSidebarWidth(DEFAULT_SIDEBAR_WIDTH)
+    }
+  }, [persistSidebarWidth, sidebarWidth])
 
   const locationMatch = useMemo(
     () => (isCanvas ? null : findScreenByLocation(location.pathname, location.search, rememberedFeatureId)),
@@ -245,9 +320,9 @@ export default function DemoShell({ children }: { children: ReactNode }) {
 
   return (
     <DemoShellContext.Provider value={contextValue}>
-      <div className="demo-shell">
+      <div className={`demo-shell${resizing ? ' is-resizing' : ''}`}>
         {!collapsed && (
-          <aside className="demo-shell-sidebar" aria-label="演示与需求清单">
+          <aside className="demo-shell-sidebar" aria-label="演示与需求清单" style={{ width: sidebarWidth }}>
             <div className="demo-shell-head">
               <div className="demo-shell-head-top">
                 <span className="demo-shell-doc" title={PRD_TITLE}>{PRD_TITLE}</span>
@@ -388,6 +463,20 @@ export default function DemoShell({ children }: { children: ReactNode }) {
                 )
               })}
             </ul>
+            <div
+              className={`demo-shell-resizer${resizing ? ' is-active' : ''}`}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="拖拽调整侧栏宽度（双击恢复默认）"
+              aria-valuemin={MIN_SIDEBAR_WIDTH}
+              aria-valuemax={MAX_SIDEBAR_WIDTH}
+              aria-valuenow={sidebarWidth}
+              tabIndex={0}
+              title="拖拽调整宽度，双击恢复默认"
+              onPointerDown={startResize}
+              onDoubleClick={() => persistSidebarWidth(DEFAULT_SIDEBAR_WIDTH)}
+              onKeyDown={onResizerKeyDown}
+            />
           </aside>
         )}
 

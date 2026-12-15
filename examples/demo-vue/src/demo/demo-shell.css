@@ -19,6 +19,15 @@
   overflow: hidden;
 }
 
+.demo-shell.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.demo-shell.is-resizing .demo-shell-stage {
+  pointer-events: none;
+}
+
 /* —— 深色侧栏（无外阴影，以 1px 细边框与亮色业务界面分隔） —— */
 .demo-shell-sidebar {
   --shell-bg: #11151e;
@@ -45,6 +54,39 @@
   color: var(--shell-text);
   color-scheme: dark;
   user-select: none;
+}
+
+.demo-shell-resizer {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 10;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.demo-shell-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.demo-shell-resizer:hover::after,
+.demo-shell-resizer:focus-visible::after,
+.demo-shell-resizer.is-active::after {
+  background: var(--shell-primary);
+}
+
+.demo-shell-resizer:focus-visible {
+  outline: none;
 }
 
 .demo-shell-head {
@@ -325,6 +367,8 @@
 }
 
 .demo-chapter-no {
+  flex: none;
+  min-width: 18px;
   color: var(--shell-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -354,7 +398,7 @@
   min-width: 0;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px 6px 16px;
+  padding: 6px 10px 6px 32px;
   border: none;
   border-radius: 6px;
   background: transparent;
