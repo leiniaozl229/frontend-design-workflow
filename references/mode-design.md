@@ -49,4 +49,6 @@
 - `designs/<主题>/` 下的文档、原型与 demo 路径（有 demo 时附打开方式与各场景的直达参数）；
 - 核心设计决策、采用的设计原则与关键假设；
 - 待用户确认的设计取舍（如有）；
-- 说明后续如需进入开发实现，可通过 `iterate.py --design-dir <设计目录>`（工作台模式写 `designs/<主题>`，单仓模式写 `.design-flow/designs/<主题>`）直接继承并冻结本目录的 `design-contract.md`、`acceptance.md`（及 `reference-analysis.md`），无缝衔接[完整迭代模式](mode-iterate.md)。
+- 说明后续如需进入开发实现：
+  - 希望跳过 `iterate.py` 快速做一轮实现 + 一次构建与浏览器验收后交回对话微调，直接进入[单轮实现模式](mode-implement.md)并引用本目录的 `design-contract.md` 与 `acceptance.md`；
+  - 需要冻结验收基准、每轮源码快照与多轮自动收敛，可通过 `iterate.py --design-dir <设计目录>`（工作台模式写 `designs/<主题>`，单仓模式写 `.design-flow/designs/<主题>`）直接继承并冻结本目录文档，无缝衔接[完整迭代模式](mode-iterate.md)。

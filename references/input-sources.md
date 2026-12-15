@@ -4,7 +4,7 @@
 
 ## 快照位置与来源登记
 
-- 快照目录：当前场景归档目录下的 `sources/`，例如 `requirements/<主题>/sources/`、`designs/<主题>/sources/`、`reviews/<主题>/sources/`；直接进入迭代时放在 `requirements/<主题>/sources/`。同一主题跨场景复用时，后续场景直接引用已有快照，不重复抓取。
+- 快照目录：当前场景归档目录下的 `sources/`，例如 `requirements/<主题>/sources/`、`designs/<主题>/sources/`、`reviews/<主题>/sources/`、`implementations/<主题>/sources/`；直接进入迭代时放在 `requirements/<主题>/sources/`。同一主题跨场景复用时，后续场景直接引用已有快照，不重复抓取。
 - 每份资料一个快照文件，文件名用简短英文或拼音，例如 `prd.md`、`design-notes.md`；文档内的图片放在 `sources/assets/`。
 - 在 `sources/README.md` 登记每份资料：
 

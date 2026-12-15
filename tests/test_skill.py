@@ -23,6 +23,8 @@ except ModuleNotFoundError:
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 SETUP_SCRIPT = SKILL_ROOT / "scripts" / "setup_workflow.py"
 COLLECT_SCRIPT = SKILL_ROOT / "scripts" / "collect_review_context.py"
+CHECK_UPDATE_SCRIPT = SKILL_ROOT / "scripts" / "check_update.py"
+PLAN_TO_DEMO_SCRIPT = SKILL_ROOT / "scripts" / "plan_to_demo.py"
 EXPECTED_ROLES = (
     "design_architect",
     "frontend_builder",
@@ -64,6 +66,13 @@ class SkillPackageTests(unittest.TestCase):
         yaml_text = (SKILL_ROOT / "agents" / "openai.yaml").read_text(encoding="utf-8")
         for key in ("display_name:", "short_description:", "default_prompt:", "allow_implicit_invocation:"):
             self.assertIn(key, yaml_text)
+        self.assertIn("implement", yaml_text)
+
+        for mode_file in ("mode-plan.md", "mode-design.md", "mode-review.md", "mode-implement.md", "mode-iterate.md"):
+            self.assertIn(f"references/{mode_file}", content)
+        impl_text = (SKILL_ROOT / "references" / "mode-implement.md").read_text(encoding="utf-8")
+        for keyword in ("implement", "iterate.py", "implementations/", "frontend_builder", "源码停写"):
+            self.assertIn(keyword, impl_text)
 
         for md_file in [skill_md, *sorted((SKILL_ROOT / "references").rglob("*.md"))]:
             text = md_file.read_text(encoding="utf-8")
@@ -131,7 +140,13 @@ class SkillPackageTests(unittest.TestCase):
                 self.assertTrue(antigravity.rstrip().endswith(role["instructions"]))
 
     def test_python_syntax_and_browser_template(self) -> None:
-        targets = [*sorted((SKILL_ROOT / "assets" / "design-flow").glob("*.py")), SETUP_SCRIPT, COLLECT_SCRIPT]
+        targets = [
+            *sorted((SKILL_ROOT / "assets" / "design-flow").glob("*.py")),
+            SETUP_SCRIPT,
+            COLLECT_SCRIPT,
+            CHECK_UPDATE_SCRIPT,
+            PLAN_TO_DEMO_SCRIPT,
+        ]
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
             for idx, path in enumerate(targets):
                 py_compile.compile(str(path), cfile=str(Path(tmp) / f"mod_{idx}.pyc"), doraise=True)
@@ -388,6 +403,121 @@ class SkillPackageTests(unittest.TestCase):
             fresh = json.loads(stamp_path.read_text(encoding="utf-8"))
             self.assertEqual(fresh["version"], version)
             self.assertEqual(fresh["harnesses"], ["opencode"])
+
+    @unittest.skipUnless(shutil.which("git"), "Git is required for check_update tests")
+    def test_check_update_git_cache_fallback_and_project_stamp(self) -> None:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:
+            root = Path(tmp)
+            remote_bare = root / "remote.git"
+            work_repo = root / "skill-git"
+            cache_file = root / "cache.json"
+            git = lambda cwd, *args: subprocess.run(
+                ["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True
+            )
+
+            subprocess.run(["git", "init", "-q", "--bare", str(remote_bare)], check=True, capture_output=True)
+            work_repo.mkdir()
+            git(work_repo, "init", "-q", "-b", "main")
+            git(work_repo, "config", "user.email", "t@example.com")
+            git(work_repo, "config", "user.name", "T")
+            (work_repo / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+            git(work_repo, "add", "VERSION")
+            git(work_repo, "commit", "-q", "-m", "v2.0.0")
+            git(work_repo, "remote", "add", "origin", str(remote_bare))
+            git(work_repo, "tag", "v2.0.0")
+            git(work_repo, "push", "-q", "origin", "main", "--tags")
+
+            # 远端推送一个更新的 tag v2.2.0，但本地仍停在 2.0.0。
+            other = root / "other"
+            subprocess.run(["git", "clone", "-q", str(remote_bare), str(other)], check=True, capture_output=True)
+            git(other, "config", "user.email", "t@example.com")
+            git(other, "config", "user.name", "T")
+            (other / "VERSION").write_text("2.2.0\n", encoding="utf-8")
+            git(other, "add", "VERSION")
+            git(other, "commit", "-q", "-m", "v2.2.0")
+            git(other, "tag", "v2.2.0")
+            git(other, "push", "-q", "origin", "main", "--tags")
+
+            env_clean = {k: v for k, v in os.environ.items() if k != "FDW_NO_UPDATE_CHECK"}
+            run_check = lambda *args, env=env_clean: subprocess.run(
+                [sys.executable, str(CHECK_UPDATE_SCRIPT), *args],
+                capture_output=True, text=True, check=False, env=env,
+            )
+
+            # 1) 首次查询命中 git remote，检测到 v2.2.0 更新并写入缓存。
+            first = run_check("--skill-root", str(work_repo), "--cache-file", str(cache_file), "--json")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            data1 = json.loads(first.stdout)
+            self.assertEqual(data1["status"], "update_available")
+            self.assertEqual(data1["current"], "2.0.0")
+            self.assertEqual(data1["latest"], "2.2.0")
+            self.assertFalse(data1["cached"])
+            self.assertIn("git -C", data1["upgrade_command"])
+            self.assertTrue(cache_file.is_file())
+
+            # 2) 再次查询命中缓存，且 --quiet 会输出更新提醒。
+            second = run_check("--skill-root", str(work_repo), "--cache-file", str(cache_file), "--quiet")
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertIn("v2.2.0", second.stdout)
+            self.assertIn("v2.0.0", second.stdout)
+
+            # 3) 本地升级到 2.2.0 后，即便命中同一缓存也立即显示 up_to_date，--quiet 静默。
+            (work_repo / "VERSION").write_text("2.2.0\n", encoding="utf-8")
+            third = run_check("--skill-root", str(work_repo), "--cache-file", str(cache_file), "--json")
+            data3 = json.loads(third.stdout)
+            self.assertEqual(data3["status"], "up_to_date")
+            self.assertTrue(data3["cached"])
+            quiet_ok = run_check("--skill-root", str(work_repo), "--cache-file", str(cache_file), "--quiet")
+            self.assertEqual(quiet_ok.returncode, 0)
+            self.assertEqual(quiet_ok.stdout.strip(), "")
+
+            # 4) 非 Git 副本走 --version-url 兜底；不可达时静默降级且退出码为 0。
+            plain_skill = root / "skill-copy"
+            plain_skill.mkdir()
+            (plain_skill / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+            remote_ver = root / "remote-VERSION"
+            remote_ver.write_text("2.3.0\n", encoding="utf-8")
+            fallback = run_check(
+                "--skill-root", str(plain_skill),
+                "--version-url", remote_ver.as_uri(),
+                "--cache-file", str(root / "copy-cache.json"),
+                "--json",
+            )
+            self.assertEqual(fallback.returncode, 0, fallback.stderr)
+            fb_data = json.loads(fallback.stdout)
+            self.assertEqual(fb_data["status"], "update_available")
+            self.assertEqual(fb_data["latest"], "2.3.0")
+
+            offline = run_check(
+                "--skill-root", str(plain_skill),
+                "--version-url", (root / "missing-VERSION").as_uri(),
+                "--cache-file", str(root / "offline-cache.json"),
+                "--quiet",
+            )
+            self.assertEqual(offline.returncode, 0, offline.stderr)
+            self.assertEqual(offline.stdout.strip(), "")
+
+            # 5) 环境变量禁用远端检查时，仍能检测业务项目 .design-flow/version.json 落后，且 setup_workflow --check-update 联通。
+            project = root / "biz-proj"
+            (project / ".design-flow").mkdir(parents=True)
+            (project / ".design-flow" / "version.json").write_text(
+                json.dumps({"skill": "frontend-design-workflow", "version": "1.0.0"}) + "\n",
+                encoding="utf-8",
+            )
+            env_disabled = {**env_clean, "FDW_NO_UPDATE_CHECK": "1"}
+            proj_quiet = run_check(
+                "--skill-root", str(work_repo),
+                "--project", str(project),
+                "--quiet",
+                env=env_disabled,
+            )
+            self.assertEqual(proj_quiet.returncode, 0, proj_quiet.stderr)
+            self.assertIn("项目待升级", proj_quiet.stdout)
+            self.assertIn("v1.0.0", proj_quiet.stdout)
+
+            via_setup = run_setup("--check-update", "--target", str(project), env=env_disabled)
+            self.assertEqual(via_setup.returncode, 0, via_setup.stderr)
+            self.assertIn("项目待升级", via_setup.stdout)
 
     def test_plan_to_demo_parses_task_table(self) -> None:
         script = SKILL_ROOT / "scripts" / "plan_to_demo.py"

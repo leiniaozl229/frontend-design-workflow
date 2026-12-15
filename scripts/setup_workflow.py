@@ -362,6 +362,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="agents（仅安装原生角色）或 full（角色 + .design-flow 控制器、模板与 DESIGN.md）")
     parser.add_argument("--version", action="store_true",
                         help="打印本 Skill 版本（读取 VERSION 文件）后退出")
+    parser.add_argument("--check-update", action="store_true",
+                        help="检查 Skill 远端是否有新版本（可配合 --target 检查项目版本戳，--force 忽略 24h 缓存）")
     parser.add_argument("--harness", action="append", choices=(*HARNESSES, "all"), default=[],
                         help="生成哪个 harness 的原生子智能体文件，可重复传入；all 表示全部。full 模式可省略")
     parser.add_argument("--scope", choices=("project", "global"), default="project",
@@ -383,8 +385,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"装配失败：{error}", file=sys.stderr)
             return 1
         return 0
+    if args.check_update:
+        script_dir = str(Path(__file__).resolve().parent)
+        if script_dir not in sys.path:
+            sys.path.insert(0, script_dir)
+        import check_update  # type: ignore[import-not-found]
+
+        check_args: list[str] = []
+        if args.target:
+            check_args.extend(["--project", args.target])
+        if args.force:
+            check_args.append("--force")
+        return check_update.main(check_args)
     if not args.mode:
-        parser.error("--mode 必填：agents 或 full（查看版本用 --version）。")
+        parser.error("--mode 必填：agents 或 full（查看版本用 --version，检查更新用 --check-update）。")
 
     harnesses = list(HARNESSES) if "all" in args.harness else list(dict.fromkeys(args.harness))
     if args.mode == "agents" and not harnesses:
