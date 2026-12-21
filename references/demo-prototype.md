@@ -101,6 +101,25 @@ demo 代码写在单独的分支（如 `design/<主题>`）上，不混进用户
   ```
 - 在 `plan.md` 任务表的「演示方式」列记录每个任务对应的落点（如 `交互 <screen_id>`、`预览态 <screen_id>`、`部分 <screen_id>`、`无`）；未进 demo 的本期任务在 demo README 中一句话说明原因。
 
+### 5.1 演示中心卡片
+
+每个 React 或 Vue 功能 demo 都要在 **demo 分支的 Git 仓库根目录** 创建或更新 `demo.json`。交互和画布共用一张卡片。即使没有 `plan.md` 也要根据实际演示内容填写。直接参考 [示例文件](../assets/templates/demo.example.json)，不要把示例内容带入交付。
+
+1. 运行 `git branch --show-current` 确认所属分支。新需求从其他分支切出时，重写继承的描述、链接、方案和状态。沿用同一需求时保留用户手写内容，只同步有变化的字段。若原文件属于其他工具，先确认其用途，避免覆盖。
+2. 用评审人员能看懂的语言写明“在哪里、能做什么、结果如何”。使用已确认的资料及实际可操作的页面。不要写入详细验收任务、Git 记录、内部文件路径、密钥或登录参数。
+3. 更新需求范围、方案选择或评审结论时，同步维护卡片。交付前对照实际页面核验。生成卡片本身不会提交源码或发布站点。
+
+| 字段 | 取值与规则 |
+| --- | --- |
+| `branch`、`title` | 当前完整分支名、简短需求名称。工作流始终填写两项 |
+| `description`、`features` | 一句话简介和 2–4 个简短功能名称。功能不足时按实际数量填写 |
+| `platform`、`framework` | 产品名和交付框架。框架选 `react`、`vue` 或 `both`。只有两套都需要展示时才用 `both` |
+| `status` | 可选。草稿 `draft`、评审中 `review`、已通过 `approved`、已归档 `archived`。没有明确依据就省略，不能从构建成功推断评审通过 |
+| `prd` | 可选的 `{title, url}`。从来源登记中取面向该受众的 HTTP(S) 文档链接。只有本地文档、链接未确认或不宜分享时省略 |
+| `variants` | 多方案时填写 `{id, name}` 数组。每个 id 唯一，与主入口实际支持的 `?variant=` 值一致。单方案用空数组，避免沿用旧方案 |
+
+在根目录运行 `python3 -m json.tool demo.json` 校验语法。有 `scripts/pages-card.mjs` 时再运行 `node scripts/pages-card.mjs` 核对字段和分支。逐一核实需求文档、方案直达和实际框架入口，记录未能验证的链接。保留 `plan.json` 给演示壳使用。
+
 ## 6. 构建与打包
 
 **优先遵循具体项目既有的构建与交付习惯**（如内部预览服务、静态部署或项目已有的 `build:demo` / `build:single` 脚本）。
@@ -173,6 +192,8 @@ vite build --mode demo && node <skill>/scripts/finalize_single_html.mjs --dir di
    - 若项目产出独立构建包（如单 HTML 或静态包），按项目实际打开方式验证一次。
 
 ## 8. 产物与回写
+
+在 demo 分支交付根目录 `demo.json`，向用户说明卡片标题、框架及验证结果。
 
 `<场景目录>/demo/` 下记录：
 

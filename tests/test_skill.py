@@ -519,6 +519,19 @@ class SkillPackageTests(unittest.TestCase):
             self.assertEqual(via_setup.returncode, 0, via_setup.stderr)
             self.assertIn("项目待升级", via_setup.stdout)
 
+    def test_demo_card_delivery(self) -> None:
+        example = SKILL_ROOT / "assets/templates/demo.example.json"
+        card = json.loads(example.read_text(encoding="utf-8"))
+        for key in ("branch", "title", "description", "platform", "features"):
+            self.assertTrue(card[key])
+        self.assertIn(card["framework"], {"react", "vue", "both"})
+        self.assertIn(card["status"], {"draft", "review", "approved", "archived"})
+        self.assertTrue(card["prd"]["url"].startswith("https://"))
+        ids = [item["id"] for item in card["variants"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for name in ("SKILL.md", "references/demo-prototype.md", "assets/templates/demo-readme.md"):
+            self.assertIn("demo.json", (SKILL_ROOT / name).read_text(encoding="utf-8"))
+
     def test_plan_to_demo_parses_task_table(self) -> None:
         script = SKILL_ROOT / "scripts" / "plan_to_demo.py"
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as tmp:

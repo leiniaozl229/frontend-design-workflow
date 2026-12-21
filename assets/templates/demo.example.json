@@ -1,0 +1,17 @@
+{
+  "branch": "design/export-history",
+  "title": "导出任务记录",
+  "description": "在任务列表中查看导出进度，下载已完成的文件，或重试失败的任务。",
+  "platform": "管理控制台",
+  "framework": "react",
+  "status": "draft",
+  "prd": {
+    "title": "导出任务记录",
+    "url": "https://example.org/docs/export-history"
+  },
+  "features": ["查看进度", "下载文件", "重试任务"],
+  "variants": [
+    { "id": "list", "name": "A · 列表" },
+    { "id": "drawer", "name": "B · 抽屉" }
+  ]
+}
