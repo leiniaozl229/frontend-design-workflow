@@ -126,19 +126,21 @@ demo 代码写在单独的分支（如 `design/<主题>`）上，不混进用户
 
 当项目需要**产出可离线双击（`file://`）直接分享的单个 HTML 文件**，且尚未配置打包流程时，按以下 React / Vue 通用方案在 demo 分支接入（新增构建依赖前先向用户确认）：
 
-### 6.1 路由兼容 `file://`
+### 6.1 路由兼容 `file://` 与子路径静态托管
 
-非 `http(s):` 协议打开时 pathname 不由应用控制，需自动退回 Hash 路由：
+非 `http(s):` 协议打开时 pathname 不由应用控制；单文件包以 `base: './'` 部署在跨项目演示中心子路径（如 `/demo-hub/demos/<repo>/<slug>/`）下时同样没有固定的根路径，需自动退回 Hash 路由：
 
 - **React Router**：
   ```ts
   const isHttp = /^https?:$/.test(location.protocol)
-  const router = (isHttp ? createBrowserRouter : createHashRouter)([{ path: '*', element: <App /> }])
+  const useHash = !isHttp || import.meta.env.BASE_URL === './' || (window as any).__DEMO_HASH_ROUTER__ === true
+  const router = (useHash ? createHashRouter : createBrowserRouter)([{ path: '*', element: <App /> }], useHash ? undefined : { basename: import.meta.env.BASE_URL })
   ```
 - **Vue Router**：
   ```ts
   const isHttp = /^https?:$/.test(location.protocol)
-  const history = isHttp ? createWebHistory(import.meta.env.BASE_URL) : createWebHashHistory()
+  const useHash = !isHttp || import.meta.env.BASE_URL === './' || window.__DEMO_HASH_ROUTER__ === true
+  const history = useHash ? createWebHashHistory() : createWebHistory(import.meta.env.BASE_URL)
   ```
 
 ### 6.2 Vite 单文件构建配置（React / Vue 通用）
@@ -175,6 +177,22 @@ vite build --mode demo && node <skill>/scripts/finalize_single_html.mjs --dir di
 - 自动将输出目录中的图片/字体资产内联为 `data:` URI 并清理旁文件；
 - 将内联的 `<script type="module">` 转为 classic `<script>` 移至 `</body>` 前（确保 `#root` / `#app` 已存在），替换 `import.meta.url` 为 `document.baseURI`，并用 `node:vm` 提前校验语法；
 - 支持 `--keep-module`（仅内联静态资产、保留 module 脚本）与 `--strict-assets`（存在无法内联的外部资产时报错退出）。
+
+### 6.4 发布到跨项目演示中心（`design/demo-hub`）
+
+需要把当前分支的静态目录或单文件 HTML 汇总到团队统一演示中心（`https://design.pages.infini-ai.com/demo-hub/`）时，使用内置桥接脚本（自动按 `<repo>/<branch-slug>` 命名空间隔离，支持按项目筛选与按 PRD 分组）：
+
+```bash
+# 本地预览验证（不推送远端）
+node <skill>/scripts/publish_to_demo_hub.mjs --no-push --out-dir ../demo-hub/.local-preview \
+  --source-repo <demo 工作区> --input <静态目录或单文件 HTML>
+
+# 推送到 design/demo-hub 的 pages-hub 分支
+node <skill>/scripts/publish_to_demo_hub.mjs \
+  --source-repo <demo 工作区> --input <静态目录或单文件 HTML>
+```
+
+> 仅在用户明确要求发布/推送时执行推送；默认可先 `--no-push` 本地校验。
 
 ## 7. 交付前验证
 
